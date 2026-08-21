@@ -115,3 +115,73 @@ puts s.recv(65_536).inspect   # .inspect — the tabs matter
 Read-only commands (`PING`, `STATUS`, `SIGNAL_POLL`, `SCAN_RESULTS`,
 `LIST_NETWORKS`, `GET_NETWORK`) are safe against the running daemon; anything
 that mutates state is not.
+
+## The control socket is a datagram socket, so the client must bind too
+
+`SOCK_DGRAM`, not `SOCK_STREAM`: the daemon answers by sending to the
+address a request arrived from. A client that only `connect`s has no address
+to reply to and hears nothing back. `Network::WpaSocket` binds a private path
+(`$XDG_RUNTIME_DIR/airlock-<pid>-<n>`) before connecting and unlinks it on
+close — the counter matters because the app holds two sockets at once
+(`WpaControl` and `WpaEvents`) and a per-pid path would collide with itself.
+
+## Discard pending datagrams before every request
+
+A request whose reply timed out does not cancel the reply; it arrives later
+and sits in the queue. Read it as the answer to the *next* command and every
+reply after that is off by one — `ADD_NETWORK` returning the previous
+`SCAN`'s `OK`, and so on. `WpaControl#request` therefore drains the queue
+before sending. This is also why the request socket must never `ATTACH`:
+event lines would poison the same queue.
+
+## Quoting is the adapter's job, driven by a variable table
+
+wpa_supplicant's config grammar quotes free text (`ssid`, `psk`, `identity`,
+`password`, `phase2`) and leaves keywords bare (`key_mgmt`, `eap`,
+`priority`). Getting it wrong is not a syntax error:
+`SET_NETWORK 0 ssid Halda 5G` answers `OK` and sets the SSID to `Halda`.
+`WpaControl::QUOTED_VARIABLES` decides, so no caller can forget; `quote:`
+overrides it for a variable the table does not list. Values are rejected
+outright if they contain `\n`, `\r` or NUL — those would end the command and
+start another one — and the rejected value never appears in the exception,
+because it may be a password.
+
+## Nothing in the wpa adapters logs
+
+PSKs and EAP passwords pass through `set_network`. A debug `puts` of the
+command or the reply writes a credential to `logs/airlock.log`. If a trace is
+ever needed, log the *variable name*, never the value.
+
+## The event stream is chatty; drain is cheap and typed events are rare
+
+One `SCAN` produced 33 event lines on this machine: 32 `CTRL-EVENT-BSS-ADDED`
+(one per beacon) and a single `CTRL-EVENT-SCAN-RESULTS`. `WpaEvents#drain` is
+non-blocking and returns everything queued; `Events.parse` types only what
+airlock acts on, so consumers must expect a flood of `:unknown` and ignore it
+rather than treating each line as a UI update.
+
+## Adapters return raw strings
+
+`WpaControl#scan_results` hands back the reply verbatim — not stripped, not
+parsed, `"3\n"` and `"FAIL\n"` included. Parsing lives in the domain, which
+is where it can be tested without a socket. `WpaEvents#drain` likewise yields
+raw lines; it only splits datagrams on newlines and drops empties, which is
+framing, not interpretation.
+
+## Testing sockets: a scripted server, not a mock
+
+`test/support/fake_wpa_supplicant.rb` binds a real dgram socket in a
+`Dir.mktmpdir`, answers from a reply table on a background thread, and can
+`push_event` to every ATTACHed client. Mocking `Socket` would prove nothing
+about the part that is actually subtle (reply-to-sender addressing). Two
+timing facts make its tests deterministic without sleeps:
+
+- A UNIX datagram `send` lands in the peer's receive queue before it returns,
+  so anything pushed is immediately readable — no wait needed after
+  `push_event`.
+- What *is* asynchronous is the server thread recording a received command.
+  Wait for that with `wait_for_command` / `wait_until`, which poll to a
+  deadline and return the moment the condition holds.
+
+A live smoke test (`wpa_live_smoke_test.rb`) sends one `PING` to the real
+daemon and skips when no writable socket exists.
