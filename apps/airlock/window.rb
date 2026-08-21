@@ -21,10 +21,15 @@ module Airlock
       @known_networks = []
       @prompted = nil
       @wifi = build_wifi_manager
+      @links = build_links_manager
 
       setup_ui
-      signal_connect('destroy') { @wifi&.close }
+      signal_connect('destroy') do
+        @wifi&.close
+        @links.stop
+      end
       start_wifi
+      start_links
     end
 
     private
@@ -39,6 +44,11 @@ module Airlock
       Managers::WifiManager.new(interface: interface)
     end
 
+    # The only place in the app that hands anything a privileged capability.
+    def build_links_manager
+      Managers::LinksManager.new(link_control: Adapters::LinkControl)
+    end
+
     def setup_ui
       root = Gtk::Box.new(:vertical, 12)
       root.add_css_class('airlock-root')
@@ -46,6 +56,7 @@ module Airlock
       @banner = UI::ErrorBanner.new
       root.append(@banner)
       root.append(@wifi ? build_wifi_panel : missing_interface_notice)
+      root.append(build_interfaces_panel)
 
       set_child(root)
     end
@@ -57,6 +68,10 @@ module Airlock
         on_move: method(:move_known),
         on_forget: method(:forget)
       )
+    end
+
+    def build_interfaces_panel
+      @interfaces_panel = UI::InterfacesPanel.new(on_toggle: method(:toggle_link))
     end
 
     def missing_interface_notice
@@ -87,6 +102,22 @@ module Airlock
       refresh_known_networks
       request_scan
       every_seconds(SCAN_INTERVAL_SECONDS) { request_scan }
+    end
+
+    # Interface state has nothing to subscribe to, so this manager polls; it
+    # publishes only when something actually changed.
+    def start_links
+      @links.on_links_change { |links| handle_links_change(links) }
+      @links.on_error { |message| @banner.report(message) }
+      @links.start
+    end
+
+    def handle_links_change(links)
+      @interfaces_panel.render(links)
+      return unless @wifi
+
+      wifi_link = links.find { |link| link.name == @wifi.interface }
+      @wifi_panel.render_address(wifi_link&.ipv4)
     end
 
     def handle_state_change(status)
@@ -149,6 +180,14 @@ module Airlock
       else
         @wifi.connect_psk(access_point.ssid, credentials[:passphrase])
       end
+    end
+
+    # dhcpcd reconfigures addressing on its own once the link changes, so
+    # nothing here chases the result: the manager refreshes when the toggle
+    # completes, and the poll catches whatever settles afterwards.
+    def toggle_link(name, up)
+      @banner.clear
+      @links.set_link(name, up: up)
     end
 
     def move_known(id, direction)

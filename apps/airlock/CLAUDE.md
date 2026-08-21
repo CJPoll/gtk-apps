@@ -193,14 +193,43 @@ five-second poll from fighting the pointer, `refresh` publishes only when the
 list actually differs — `Network::Link` is a Struct and compares by value, so
 that is the whole test.
 
+That "publish only on change" rule is also why the address in the status
+header arrives from here rather than from wpa_supplicant: an association
+completes seconds before dhcpcd has an address to show, so the header holds
+the address separately (`render_address`) and redraws its detail line
+whenever either half changes.
+
 ## The privileged collaborator has no default
 
 `LinksManager.new` requires `link_control:`. It is the only thing in the app
 that runs `sudo -A`, and a manager that silently acquired one would be a
 surprising object to construct. Its contract is asynchronous — the outcome
 arrives in a completion block, not a return value — because the real adapter
-answers from a child watch after askpass; blocking the UI thread on a
-password prompt is not an option.
+answers after askpass; blocking the UI thread on a password prompt is not an
+option.
+
+`Adapters::LinkControl` is that adapter, and it is the whole of airlock's
+root surface: one command shape, `sudo -A ip link set <iface> up|down`, with
+`SUDO_ASKPASS` pointed at `bin/askpass` so the password is collected in a
+GTK dialog rather than on a terminal that does not exist. The wait happens on
+its own thread and the answer hops back with `GLib::Idle.add`, because
+everything it wakes up (the banner, the panel's refresh) is UI. Portland's
+`ConfigInstaller` has the same shape; a privileged command in this repo is
+expected to look like it.
+
+Its process boundary is an injected callable, `run:`, whose default is the
+real `sudo`. That is what makes the command line and the environment
+assertable — the tests check the exact argv and that `bin/askpass` is on disk
+and executable, and never invoke sudo. The argv is an array, so there is no
+shell and no quoting; the name is still checked against a kernel-interface
+pattern, and a name that fails it raises `ArgumentError`, which the manager's
+`guard` turns into a message in the window.
+
+`ip link set` is idempotent, which is why the toggle button has no pending
+state. A button that disabled itself on click would need a re-enable, and the
+only thing that re-renders the panel is a *change* in the links — which a
+failed toggle never produces, so the button would stay dead. A second click
+asks for the state the first one is already asking for.
 
 ## Faking the adapters
 

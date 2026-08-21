@@ -136,3 +136,27 @@ button.forget-button {
   color: #ff0066;
   font-size: 12px;
 }
+
+/* ---- interfaces panel ---- */
+
+.link-row {
+  padding: 6px 8px;
+}
+
+.link-icon {
+  font-size: 18px;
+  color: #599cff;
+}
+
+.link-name {
+  font-weight: bold;
+}
+
+.link-detail {
+  font-size: 12px;
+  opacity: 0.6;
+}
+
+button.link-toggle {
+  min-width: 52px;
+}

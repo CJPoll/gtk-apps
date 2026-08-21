@@ -27,6 +27,11 @@ module Airlock
         @header.render(status)
       end
 
+      # The address of the wifi interface, once the links poll has seen it.
+      def render_address(ipv4)
+        @header.render_address(ipv4)
+      end
+
       # Scan results always arrive as the end of a scan, so this is also where
       # the spinner stops.
       def render_access_points(access_points)
