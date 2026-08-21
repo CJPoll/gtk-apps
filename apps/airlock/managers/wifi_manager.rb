@@ -34,11 +34,14 @@ module Airlock
       PHASE2 = 'auth=MSCHAPV2'
 
       class << self
-        # Interfaces with a live control socket. The window asks the manager
-        # rather than the adapter, so the framework layer keeps its hands off
-        # side effects.
-        def available_interfaces
-          Network::WpaControl.interfaces
+        # Wifi interfaces airlock can drive: a live control socket AND a real
+        # wireless link behind it. wpa_supplicant also exposes p2p-dev-*
+        # sockets, which sort before the interface's own and cannot carry a
+        # connection. The window asks the manager rather than the adapters, so
+        # the framework layer keeps its hands off side effects.
+        def available_interfaces(control: Network::WpaControl, links: Network::Links)
+          wifi = links.all.select(&:wifi?).map(&:name)
+          control.interfaces.select { |name| wifi.include?(name) }
         end
       end
 

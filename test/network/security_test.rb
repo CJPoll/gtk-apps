@@ -69,4 +69,17 @@ class SecurityTest < Minitest::Test
     assert Network::Security.requires_credentials?(:psk)
     assert Network::Security.requires_credentials?(:eap)
   end
+
+  def test_labels_name_the_credential_kind
+    assert_equal 'WPA', Network::Security.label(:psk)
+    assert_equal '802.1X', Network::Security.label(:eap)
+    assert_equal 'Open', Network::Security.label(:open)
+    assert_equal 'OWE', Network::Security.label(:owe)
+  end
+
+  def test_an_unclassified_security_has_no_label
+    # The badge is simply omitted rather than reading "unknown".
+    assert_nil Network::Security.label(:wep)
+    assert_nil Network::Security.label(nil)
+  end
 end

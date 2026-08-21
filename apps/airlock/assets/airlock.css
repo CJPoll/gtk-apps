@@ -20,3 +20,119 @@ window {
   color: #00f3ff;
   text-shadow: 0 0 8px rgba(0, 243, 255, 0.4);
 }
+
+/* ---- error banner ---- */
+
+.error-banner {
+  background-color: rgba(255, 0, 102, 0.12);
+  border: 1px solid rgba(255, 0, 102, 0.4);
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+
+.error-message {
+  color: #ff0066;
+  font-size: 12px;
+}
+
+button.banner-dismiss {
+  background: transparent;
+  border: none;
+  padding: 0 4px;
+  color: #ff0066;
+}
+
+/* ---- current connection ---- */
+
+.status-header {
+  background-color: #1a1b3d;
+  border: 1px solid rgba(89, 156, 255, 0.2);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.status-icon {
+  font-size: 26px;
+  color: #00f3ff;
+  text-shadow: 0 0 10px rgba(0, 243, 255, 0.5);
+}
+
+.status-ssid {
+  font-weight: bold;
+  font-size: 15px;
+  color: #e0e0ff;
+}
+
+.status-detail {
+  font-size: 12px;
+  opacity: 0.65;
+}
+
+/* ---- network rows ---- */
+
+.ap-row,
+.known-row {
+  padding: 6px 8px;
+}
+
+.signal-icon {
+  font-size: 18px;
+  color: #599cff;
+}
+
+.ap-ssid,
+.known-ssid {
+  font-weight: bold;
+}
+
+.ap-detail {
+  font-size: 12px;
+  opacity: 0.6;
+}
+
+.badge {
+  font-size: 11px;
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+
+.badge-saved {
+  color: #599cff;
+  border: 1px solid #599cff;
+}
+
+.badge-current {
+  color: #39ff14;
+  border: 1px solid #39ff14;
+}
+
+.badge-disabled {
+  color: #f1fa8c;
+  border: 1px solid #f1fa8c;
+}
+
+.badge-failed {
+  color: #ff0066;
+  border: 1px solid #ff0066;
+}
+
+button.move-button {
+  padding: 2px 6px;
+  min-width: 20px;
+}
+
+button.forget-button {
+  color: #ff6b35;
+}
+
+.list-placeholder {
+  opacity: 0.5;
+  padding: 24px;
+}
+
+/* ---- connect dialog ---- */
+
+.dialog-error {
+  color: #ff0066;
+  font-size: 12px;
+}

@@ -496,4 +496,27 @@ class AirlockWifiManagerTest < Minitest::Test
 
     assert_equal 2, published
   end
+  # --- interface discovery ---------------------------------------------
+
+  def test_available_interfaces_are_wifi_links_that_have_a_control_socket
+    sockets = Class.new { def self.interfaces = %w[p2p-dev-wlo1 wlo1] }
+    links = Class.new do
+      def self.all
+        [Network::Link.new(name: 'wlo1', kind: :wifi),
+         Network::Link.new(name: 'enp5s0', kind: :ethernet)]
+      end
+    end
+
+    assert_equal %w[wlo1],
+                 Airlock::Managers::WifiManager.available_interfaces(control: sockets, links: links)
+  end
+
+  def test_a_control_socket_with_no_wifi_link_is_not_offered
+    # wpa_supplicant also exposes p2p-dev-* sockets; they are not interfaces
+    # anything can be connected on.
+    sockets = Class.new { def self.interfaces = %w[p2p-dev-wlo1] }
+    links = Class.new { def self.all = [Network::Link.new(name: 'wlo1', kind: :wifi)] }
+
+    assert_empty Airlock::Managers::WifiManager.available_interfaces(control: sockets, links: links)
+  end
 end

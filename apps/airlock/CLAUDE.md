@@ -44,6 +44,68 @@ Two traps, both silent:
   `grep -c` counts two lines per window. Count parsed objects, not lines, or
   a working single-instance guard reads as broken.
 
+## The window is the only thing that knows a manager exists
+
+`Window` builds the managers, wires their `on_*` callbacks to widgets, and is
+what every widget callback lands in. The panels and rows below it receive
+domain objects and `on_<interaction>:` lambdas and nothing else — an
+`AccessPointRow` reports which access point was clicked, and whether that
+means `connect_known`, a password dialog or an immediate `connect_open` is
+decided one layer up, where the list of saved networks lives.
+
+Which interface it builds that manager for comes from
+`WifiManager.available_interfaces`, not from the socket directory: a control
+socket alone is not enough, because wpa_supplicant also exposes `p2p-dev-*`
+sockets that sort *before* the real interface's and cannot carry a
+connection. The answer is the intersection of the live sockets and the
+wireless links. No interface at all is a labelled panel, not a later failure
+on every button.
+
+The window also owns the state that spans a click: `@known_networks` (so a
+scanned SSID can be recognised as one wpa_supplicant already has) and
+`@prompted` (the access point whose dialog is waiting on an answer, so a
+`WRONG_KEY` event can reopen the same dialog with an error on it). Commands
+that change the saved list — `forget`, `reorder` — answer with the list that
+remains, so the re-render comes from the daemon rather than from the window's
+bookkeeping.
+
+## GTK4 dialogs answer in a block
+
+`Gtk::Dialog#run` is gone, so `ConnectDialog#ask` connects `response`,
+destroys itself, and yields the credentials once (or nil on cancel).
+Everything that happens after an answer lives in that block.
+
+Two things about credentials: they are never stored on the dialog beyond the
+entry it collects them in, and `Gtk::PasswordEntry` (with
+`show_peek_icon = true`) is the masked entry plus its reveal toggle. Connect
+stays insensitive until the passphrase could plausibly be accepted — WPA-PSK
+is 8–63 characters, and refusing a shorter one here turns a cryptic
+"wpa_supplicant rejected set psk" into a button that is not clickable yet.
+
+## Driving the UI without a pointer
+
+There is no input-injection tool on this system (no ydotool/wtype), so
+"click it and see" is not available to an agent. A driver script that boots
+the real `Application` and adds its own `activate` handler can click for it:
+
+```ruby
+app.signal_connect('activate') do   # runs after the app's own handler
+  GLib::Timeout.add(100) { ... }    # poll a step to a tick deadline
+end
+button.activate                     # emits "clicked" on a Gtk::Button
+Gtk::Window.list_toplevels          # dialogs are NOT in Gtk::Application#windows
+```
+
+Walk the widget tree with `first_child`/`next_sibling` to find widgets by
+class or label. Steps are polled with a deadline rather than slept on, and a
+step that acts must be separated from the step that waits for the result —
+a polled step runs again every tick, so a click inside one fires repeatedly.
+
+This covers the safe paths end to end (scan → daemon → event → re-render, and
+the dialog's own behaviour). The paths that mutate the user's network —
+joining, forgetting, reordering — are left to the operator; a failed join on
+the machine's only interface takes the session's connectivity with it.
+
 ## Managers publish, they never reach into the UI
 
 Each manager exposes named `on_<something>` registrars — `on_scan_results`,

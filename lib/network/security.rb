@@ -7,6 +7,16 @@ module Network
   # WEP-only networks carry no WPA/RSN flag and therefore classify as :open.
   # Airlock does not support WEP; such a connection simply fails to associate.
   module Security
+    # What the badge beside an SSID says about the credentials a connection
+    # needs. A security kind with no entry gets no badge rather than one
+    # reading "unknown".
+    LABELS = {
+      psk: 'WPA',
+      eap: '802.1X',
+      open: 'Open',
+      owe: 'OWE'
+    }.freeze
+
     module_function
 
     # EAP outranks PSK: an AP advertising both is an enterprise network whose
@@ -25,6 +35,10 @@ module Network
     # credentials, so it joins as silently as an open network.
     def requires_credentials?(security)
       %i[psk eap].include?(security)
+    end
+
+    def label(security)
+      LABELS[security]
     end
   end
 end
