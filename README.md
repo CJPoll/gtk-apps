@@ -9,6 +9,7 @@ GTK4 + Ruby desktop applications for a Hyprland (Wayland) system. See
 | launcher | `bin/launcher` | Mac-style dock with icon magnification |
 | portland | `bin/portland` | Portage frontend (search, install, USE config) |
 | hypr-manager | `bin/hypr-manager` | Display layout / workspace-bind GUI |
+| airlock | `bin/airlock` | Wifi / ethernet manager (wpa_supplicant control socket) |
 | askpass | `bin/askpass` | `SUDO_ASKPASS` password dialog |
 
 ## System Dependencies
@@ -85,6 +86,43 @@ hide themselves when a script is absent:
 Only `hyprctl` (from Hyprland itself). Writes `~/hyprland.local.conf` —
 user-owned; the one app with no sudo path at all.
 
+### airlock
+
+| Tool / service   | Gentoo package                | Used for                                                  |
+|------------------|-------------------------------|-----------------------------------------------------------|
+| `wpa_supplicant` | `net-wireless/wpa_supplicant` | every wifi operation, over the daemon's control socket    |
+| `ip`             | `sys-apps/iproute2`           | link state, IPv4 addresses, default route (`ip -j`)        |
+| `dhcpcd`         | `net-misc/dhcpcd`             | addressing — automatic; airlock never triggers DHCP itself |
+| `sudo`           | `app-admin/sudo`              | `sudo -A ip link set <iface> up\|down` — the only root path |
+
+Airlock talks to the **running** wpa_supplicant through its UNIX control
+socket, so that daemon (the OpenRC `wpa_supplicant` service here) must be
+started with a config that grants your user access and lets the daemon
+persist its own file. In `/etc/wpa_supplicant/wpa_supplicant.conf`:
+
+```
+ctrl_interface=DIR=/var/run/wpa_supplicant GROUP=wheel
+update_config=1
+```
+
+- **`GROUP=wheel`** (or any group you belong to) makes the per-interface
+  socket group-writable, which is what keeps scanning, connecting,
+  forgetting and reordering networks free of sudo. Join the group with
+  `sudo gpasswd -a "$USER" wheel` and log in again; verify with
+  `ls -l /var/run/wpa_supplicant/`.
+- **`update_config=1`** lets the root daemon rewrite its own config on
+  `SAVE_CONFIG`, which is how a new network is saved. Airlock never writes
+  `wpa_supplicant.conf` — without this flag, networks connect but do not
+  persist.
+
+Airlock deliberately does **not** use the D-Bus interface
+(`fi.w1.wpa_supplicant1`): it is bus-activatable, and since the service
+daemon runs without `-u`, activation would start a *second* supplicant
+competing for the same interface.
+
+Root work is limited to bringing a link up or down, which runs through
+`sudo -A` with `bin/askpass` — never inside the app process.
+
 ### Fonts
 
 The stylesheets and widget labels use Nerd Font glyphs:
@@ -101,7 +139,7 @@ Missing fonts render as placeholder boxes but break nothing.
 ```sh
 cd ~/dev/widgets
 bundle install
-./bin/bar        # or launcher / portland / hypr-manager
+./bin/bar        # or launcher / portland / hypr-manager / airlock
 ```
 
 `bin/bar` and `bin/launcher` are the Hyprland `exec-once` entry points; they
@@ -113,5 +151,8 @@ log to `logs/<app>.log`, truncated per launch.
 find test -name '*_test.rb' -exec bundle exec ruby -Itest {} \;
 ```
 
-Pure-domain and adapter contract tests; no GTK or display required, though
-the adapter tests read the live portage database (read-only).
+Pure-domain and adapter contract tests; no GTK or display required. Adapter
+tests read the live portage database (read-only) and drive a scripted fake
+wpa_supplicant over a temporary socket — nothing talks to the real daemon
+except a handful of read-only smoke tests, which skip themselves when the
+system they describe is absent.

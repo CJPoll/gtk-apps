@@ -24,6 +24,13 @@ Hyprland (Wayland) system. Current apps:
   workspace→monitor binds (drag chips). Writes monitors by EDID desc:, owns
   only the monitor/workspace span of the file, and applies via hyprctl
   reload. User-owned file — the only app with no sudo path at all.
+- **airlock** — wifi and ethernet manager: scan list, connect (open / PSK /
+  PEAP-MSCHAPv2), forget, auto-join priority ordering, and an interface panel
+  with link up/down. Speaks the wpa_supplicant control-socket protocol
+  directly as the user (group `wheel`), event-driven off an `ATTACH` socket;
+  `SAVE_CONFIG` lets the root daemon persist config, so the app never writes
+  wpa_supplicant.conf. Ordinary window; the only root path is
+  `sudo -A ip link set`. Shared plumbing lives in `lib/network`.
 - **greeter** — planned: controller-navigable greetd greeter (fullscreen, not
   layer-shell; deployed to /opt so the unprivileged greetd user can run it).
   See `ai-artifacts/greeter.md` for its design.
@@ -66,6 +73,7 @@ lib/                      # shared code ONLY — nothing app-specific
     stylesheet.rb         #   ordered CSS providers, reloadable in place
     timers.rb             #   widget-lifetime-safe GLib timers/idle helpers
   compositor/             # Hyprland/GDK integration (IPC, event socket, monitors)
+  network/                # wpa_supplicant control socket, link inspection, domain
 services/                 # headless daemons (planned: uinput gamepad translator)
 assets/base.css           # shared design tokens
 dist/                     # build output for /opt deployment (gitignored)
@@ -212,3 +220,24 @@ every_ms(600)    { pulse }            # sub-second repeating
 after_ms(1000)   { update_display }   # one-shot
 on_main_thread   { update_display }   # hop back from a worker thread / D-Bus
 ```
+
+## Documenting a New App
+
+An app is only finished when the two READMEs know about it:
+
+- **`README.md`** gets a row in the app table and its own
+  `### <app>` subsection under *System Dependencies*. That subsection lists
+  every external tool the app shells out to (with the Gentoo package that
+  provides it) **and any system configuration the app assumes but never
+  creates** — group memberships, daemon config flags, service state. These
+  apps degrade or refuse rather than reconfigure the machine, so an
+  unwritable socket or a missing config flag is a documentation problem,
+  not a bug to code around.
+- **This file** gets a bullet in *Project Overview* naming the app's
+  privilege boundary (what, if anything, goes through `sudo -A`) and which
+  files it owns for writing. Those two facts are what a reader needs before
+  touching its adapters.
+
+Shared code under `lib/<namespace>/` carries its own `CLAUDE.md` for
+namespace-local conventions; the root file only points at it via
+*Repository Layout*.
