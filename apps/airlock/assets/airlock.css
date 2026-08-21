@@ -1,0 +1,22 @@
+/* Airlock-specific styles, layered over assets/base.css. */
+
+/*
+ * base.css makes windows transparent for the layer-shell apps (bar,
+ * launcher), which draw their own pills onto the desktop. Airlock is an
+ * ordinary toplevel and has to paint its own background, or it reads as
+ * floating text over the wallpaper.
+ */
+window {
+  background-color: #0a0e27;
+}
+
+.airlock-root {
+  padding: 12px;
+}
+
+.section-heading {
+  font-weight: bold;
+  font-size: 15px;
+  color: #00f3ff;
+  text-shadow: 0 0 8px rgba(0, 243, 255, 0.4);
+}

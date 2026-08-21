@@ -5,6 +5,45 @@ the desktop, plus a privileged link toggle. The protocol adapters and the
 pure domain live in `lib/network` (see its CLAUDE.md); everything here is
 airlock-private orchestration and UI.
 
+## The shell is one window, deliberately
+
+`Application` follows the repo's re-activation pattern (reuse `@window`
+unless it was destroyed, then `present`), and airlock is the app that most
+needs it: a second window would mean a second `WifiManager`, a second pair
+of wpa_supplicant control sockets and a second `ATTACH`ed event listener
+racing the first over the same daemon. Gio forwards a second `bin/airlock`
+launch to the running instance as another `activate`, so the guard is the
+only thing standing between a stray relaunch and duplicate sockets.
+
+Airlock is an ordinary toplevel, not a layer-shell surface, so it paints its
+own background. `assets/base.css` declares `window { background-color:
+transparent; }` for the bar and launcher — they draw pills straight onto the
+desktop — and that rule loads at `PRIORITY_USER`, above the theme, for every
+app in the repo. An ordinary window that does not override it renders as
+text floating over the wallpaper; `assets/airlock.css` sets an opaque
+background as its first rule.
+
+## Smoke-testing the running app
+
+The acceptance path for the UI tasks is the live system, not a test file:
+
+```sh
+./bin/airlock &                       # window state lands in logs/airlock.log
+hyprctl clients -j | ruby -rjson -e '…'   # assert class/title/geometry
+grim -g "<x>,<y> <w>x<h>" /tmp/shot.png   # confirm it actually rendered
+pkill -f 'apps/airlock/mai[n].rb'     # note the bracket
+```
+
+Two traps, both silent:
+
+- `pkill -f 'apps/airlock/main.rb'` matches *the shell running the pkill*,
+  whose command line contains that string, and the cleanup kills the script
+  mid-run. Bracket a character (`mai[n].rb`) so the pattern cannot match its
+  own invocation.
+- `hyprctl clients -j` prints both `class` and `initialClass`, so
+  `grep -c` counts two lines per window. Count parsed objects, not lines, or
+  a working single-instance guard reads as broken.
+
 ## Managers publish, they never reach into the UI
 
 Each manager exposes named `on_<something>` registrars — `on_scan_results`,
