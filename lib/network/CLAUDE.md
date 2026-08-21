@@ -47,3 +47,71 @@ adapters need not read /sys for link state.
 `lib/network/security.rb` → `test/network/security_test.rb`. Structs and
 their small derived helpers share `test/network/models_test.rb`, one
 `Minitest::Test` subclass per struct.
+
+## Every SSID on the wire is printf-encoded
+
+Scan results, network listings and event lines all print SSIDs through
+wpa_supplicant's `printf_encode`: `\\`, `\"`, `\n`, `\r`, `\t`, `\e`, and
+`\xNN` for every other byte. An SSID is 32 arbitrary bytes and the protocol is
+line- and tab-delimited text, so this is not optional — decode with
+`Network::Ssid.decode` wherever an SSID is read, including the `ssid=` field
+of a STATUS reply or an event line. Decoding is byte-wise: consecutive
+`\xNN` escapes spell out one multi-byte UTF-8 character.
+
+The upshot for the split: a literal tab inside an SSID arrives as `\t`, so
+splitting a row on tabs can never be confused by its contents.
+
+## Tab-splitting needs an explicit limit
+
+`"0\tHalda\tany\t".split("\t")` drops the trailing empty field and yields 3
+elements, not 4. Both listings end in a legitimately-empty column (flags in
+`LIST_NETWORKS`, a hidden SSID in `SCAN_RESULTS`), so always
+`split("\t", COLUMNS)` and reject rows whose length still falls short.
+
+## Parsers skip malformed rows, they never raise
+
+Input is the live output of a long-running daemon that may be mid-upgrade or
+answering `FAIL`. A parser returns `[]`/`{}` for `nil`, empty, and error
+replies, and drops any row it cannot make sense of. One garbled beacon must
+not empty the scan list or take down the UI.
+
+## Coerce numbers by key, not by shape
+
+`StatusReply` promotes only the members of an explicit `INTEGER_KEYS` set.
+Coercing anything that looks like digits would turn an all-numeric SSID (or
+`id_str`) into an Integer. Same reasoning applies to any future key=value
+reply.
+
+## STATUS and SIGNAL_POLL share one vocabulary
+
+STATUS spells its keys lowercase (`freq`, `wpa_state`), SIGNAL_POLL uppercase
+(`RSSI`, `FREQUENCY`). `StatusReply.parse` downcases both, so a manager can
+merge the two hashes and read `status[:freq]` and `status[:rssi]` without
+caring which command answered.
+
+## Only events airlock acts on get a type
+
+`Events.parse` maps `SCAN-RESULTS`/`CONNECTED`/`DISCONNECTED`, plus
+`SSID-TEMP-DISABLED` **only when `reason=WRONG_KEY`** (that is the wrong-
+password signal). Everything else — including a temp-disable for another
+reason — is `:unknown`, and every event carries its original line as
+`payload[:raw]` so it can be logged without being interpreted. Blank input
+returns `nil` rather than an event, so a drained socket buffer maps straight
+through.
+
+## Capturing fresh protocol fixtures
+
+Test fixtures are real captures. To take more, talk to the live daemon
+read-only from a scratch script — bind a client path, connect, send, `recv`:
+
+```ruby
+s = Socket.new(Socket::AF_UNIX, Socket::SOCK_DGRAM, 0)
+s.bind(Socket.pack_sockaddr_un("#{Dir.tmpdir}/probe-#{Process.pid}"))
+s.connect(Socket.pack_sockaddr_un('/var/run/wpa_supplicant/wlo1'))
+s.send('SCAN_RESULTS', 0)
+puts s.recv(65_536).inspect   # .inspect — the tabs matter
+```
+
+Read-only commands (`PING`, `STATUS`, `SIGNAL_POLL`, `SCAN_RESULTS`,
+`LIST_NETWORKS`, `GET_NETWORK`) are safe against the running daemon; anything
+that mutates state is not.
