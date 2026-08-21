@@ -91,6 +91,13 @@ Rules that follow from this:
   constants autoload them.
 - Deployed apps (the greeter) call `loader.eager_load` so any naming
   violation fails at startup, not mid-session.
+- `test/test_helper.rb` runs its own loader with the same roots: `lib/`
+  unprefixed plus one root per app namespace. A new app needs its root added
+  there before its code is testable. Tests never `eager_load` — that would
+  drag GTK-dependent UI classes into headless domain runs; autoloading pulls
+  in only what a test actually references.
+- A root directory must exist when `push_dir` runs, so an app directory that
+  is only scaffolded so far carries a `.keep` file to survive git.
 
 ## Architecture
 
