@@ -185,3 +185,39 @@ timing facts make its tests deterministic without sleeps:
 
 A live smoke test (`wpa_live_smoke_test.rb`) sends one `PING` to the real
 daemon and skips when no writable socket exists.
+
+## Shelling out: an argument array, no shell, stderr to /dev/null
+
+`Network::Links.capture` runs `IO.popen(['ip', '-j', ...], err: File::NULL)`
+rather than a backtick string. The array form never reaches a shell, so
+nothing needs quoting and no `2>/dev/null` suffix is required; `err:` handles
+the stream that would otherwise land in `logs/airlock.log`. A missing binary
+raises `Errno::ENOENT` from `popen` (with a shell it would silently exit 127),
+and the rescue turns that — plus any nonzero exit — into `''`, which the
+parsers already treat as "no data". An absent iproute2 is an empty panel, not
+an exception the UI has to catch.
+
+## Minitest 6 has no `Mock` and no `stub`
+
+`require 'minitest/mock'` fails: minitest 6 dropped both. Fake collaborators
+by hand instead. For a module-function adapter that would otherwise be
+un-fakeable, take the boundary as an injected callable with a real default:
+
+```ruby
+def all(run: method(:capture))
+  LinkParser.parse(run.call(*ADDR_COMMAND), run.call(*ROUTE_COMMAND))
+end
+```
+
+Callers get `Links.all`; the test passes `run:` and scripts the output. Inject
+the *process/socket boundary only* — anything above it is domain code that
+should be exercised for real.
+
+## Adapter tests prove the boundary, not the parsing
+
+`links_test.rb` asserts which commands run, that both outputs reach the
+parser, and how failure degrades — the JSON→struct work is already exhaustive
+in `link_parser_test.rb`. Alongside it, `links_live_smoke_test.rb` runs the
+real `ip` and compares against `/sys/class/net`, so a distro that changes the
+JSON shape fails loudly instead of quietly returning an empty list. Every
+live test skips when its dependency is missing.
