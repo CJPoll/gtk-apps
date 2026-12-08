@@ -20,6 +20,12 @@ module Airlock
         true
       end
 
+      # Runs the block only when Enter may submit; the dialog's one path for
+      # Enter, so the rule cannot be skipped by a handler that forgets to ask.
+      def on_enter(eap:, password:, identity: '')
+        yield if enter_submits?(eap: eap, password: password, identity: identity)
+      end
+
       # Whether the Enter key in the password entry may submit. It is the
       # Connect button's rule exactly: Enter must never send input the greyed
       # button refuses.

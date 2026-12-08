@@ -63,6 +63,15 @@ class NetworkLinksTest < Minitest::Test
     assert_equal '', Network::Links.capture('airlock-no-such-command')
   end
 
+  # Output printed before a nonzero exit is not a usable answer.
+  def test_capture_of_a_command_that_prints_then_fails_is_empty
+    assert_equal '', Network::Links.capture('sh', '-c', 'echo partial; exit 1')
+  end
+
+  def test_capture_returns_the_output_of_a_command_that_succeeds
+    assert_equal "ok\n", Network::Links.capture('sh', '-c', 'echo ok')
+  end
+
   def test_capture_of_a_failing_command_is_empty
     assert_equal '', Network::Links.capture('sh', '-c', 'exit 1')
   end

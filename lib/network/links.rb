@@ -25,9 +25,11 @@ module Network
     # array goes straight to exec — no shell to quote for — and stderr is
     # discarded so a complaint from `ip` never lands in the app's log. An
     # absent iproute2 is a normal outcome (empty output, empty link list),
-    # not an exception for the UI to handle.
+    # not an exception for the UI to handle. A nonzero exit is '' even if the
+    # command printed something first.
     def capture(*command)
-      IO.popen(command, err: File::NULL, &:read) || ''
+      output = IO.popen(command, err: File::NULL, &:read)
+      $?&.success? ? output.to_s : ''
     rescue SystemCallError, IOError
       ''
     end

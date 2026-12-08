@@ -40,6 +40,15 @@ class CredentialRulesTest < Minitest::Test
     assert Airlock::Domain::CredentialRules.enter_submits?(eap: true, password: 'x', identity: 'a')
   end
 
+  def test_on_enter_runs_the_block_only_when_complete
+    calls = 0
+    Airlock::Domain::CredentialRules.on_enter(eap: false, password: '123') { calls += 1 }
+    assert_equal 0, calls
+
+    Airlock::Domain::CredentialRules.on_enter(eap: false, password: '12345678') { calls += 1 }
+    assert_equal 1, calls
+  end
+
   def test_an_enterprise_password_has_no_length_floor
     assert complete?(eap: true, password: 'x', identity: 'a')
   end
