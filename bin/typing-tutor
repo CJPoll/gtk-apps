@@ -1,0 +1,27 @@
+#! /usr/bin/env bash
+# The typing tutor: an ordinary GTK window (no layer-shell, so no
+# LD_PRELOAD). --help for usage.
+
+# A parent shell that ran through asdf can export RUBYLIB/GEM_* pointing at a
+# different interpreter. Those leak in and make the system ruby load another
+# ruby's gems (native extensions then fail with "linked to incompatible
+# libruby"). Gems here resolve only through bundler/setup.
+unset RUBYLIB RUBYOPT GEM_HOME GEM_PATH BUNDLE_GEMFILE BUNDLE_BIN_PATH BUNDLER_VERSION
+
+ROOT="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+cd "$ROOT"
+
+# --help must reach the terminal, not the log. (A bad flag's message goes to
+# logs/typing-tutor.log with the rest of stderr.)
+for arg in "$@"; do
+  case "$arg" in
+    -h|--help) exec /usr/bin/ruby -r bundler/setup apps/typing-tutor/main.rb --help ;;
+  esac
+done
+
+# Keep our own log, truncated per launch (a launcher discards stderr).
+mkdir -p logs
+exec > logs/typing-tutor.log 2>&1
+echo "=== started $(date --iso-8601=seconds) ==="
+
+exec /usr/bin/ruby -r bundler/setup apps/typing-tutor/main.rb "${@}"
