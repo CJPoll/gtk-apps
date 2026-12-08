@@ -35,6 +35,13 @@ Hyprland (Wayland) system. Current apps:
   edit `data/lesson-plan.yaml` or `layouts/*.yaml`, then
   `bin/typing-tutor-lessons` (`--check` finds stale lessons). Design:
   `ai-artifacts/typing-tutor/design.md`.
+- **airlock** — wifi and ethernet manager: scan list, connect (open / PSK /
+  PEAP-MSCHAPv2), forget, auto-join priority ordering, and an interface panel
+  with link up/down. Speaks the wpa_supplicant control-socket protocol
+  directly as the user (group `wheel`), event-driven off an `ATTACH` socket;
+  `SAVE_CONFIG` lets the root daemon persist config, so the app never writes
+  wpa_supplicant.conf. Ordinary window; the only root path is
+  `sudo -A ip link set`. Shared plumbing lives in `lib/network`.
 - **greeter** — planned: controller-navigable greetd greeter (fullscreen, not
   layer-shell; deployed to /opt so the unprivileged greetd user can run it).
   See `ai-artifacts/greeter.md` for its design.
@@ -87,6 +94,7 @@ lib/                      # shared code ONLY — nothing app-specific
     stylesheet.rb         #   ordered CSS providers, reloadable in place
     timers.rb             #   widget-lifetime-safe GLib timers/idle helpers
   compositor/             # Hyprland/GDK integration (IPC, event socket, monitors)
+  network/                # wpa_supplicant control socket, link inspection, domain
 services/                 # headless daemons (planned: uinput gamepad translator)
 assets/base.css           # shared design tokens
 dist/                     # build output for /opt deployment (gitignored)
@@ -112,6 +120,13 @@ Rules that follow from this:
   constants autoload them.
 - Deployed apps (the greeter) call `loader.eager_load` so any naming
   violation fails at startup, not mid-session.
+- `test/test_helper.rb` runs its own loader with the same roots: `lib/`
+  unprefixed plus one root per app namespace. A new app needs its root added
+  there before its code is testable. Tests never `eager_load` — that would
+  drag GTK-dependent UI classes into headless domain runs; autoloading pulls
+  in only what a test actually references.
+- A root directory must exist when `push_dir` runs, so an app directory that
+  is only scaffolded so far carries a `.keep` file to survive git.
 
 ## Architecture
 
@@ -226,3 +241,24 @@ every_ms(600)    { pulse }            # sub-second repeating
 after_ms(1000)   { update_display }   # one-shot
 on_main_thread   { update_display }   # hop back from a worker thread / D-Bus
 ```
+
+## Documenting a New App
+
+An app is only finished when the two READMEs know about it:
+
+- **`README.md`** gets a row in the app table and its own
+  `### <app>` subsection under *System Dependencies*. That subsection lists
+  every external tool the app shells out to (with the Gentoo package that
+  provides it) **and any system configuration the app assumes but never
+  creates** — group memberships, daemon config flags, service state. These
+  apps degrade or refuse rather than reconfigure the machine, so an
+  unwritable socket or a missing config flag is a documentation problem,
+  not a bug to code around.
+- **This file** gets a bullet in *Project Overview* naming the app's
+  privilege boundary (what, if anything, goes through `sudo -A`) and which
+  files it owns for writing. Those two facts are what a reader needs before
+  touching its adapters.
+
+Shared code under `lib/<namespace>/` carries its own `CLAUDE.md` for
+namespace-local conventions; the root file only points at it via
+*Repository Layout*.

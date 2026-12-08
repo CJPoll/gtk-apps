@@ -9,6 +9,7 @@ GTK4 + Ruby desktop applications for a Hyprland (Wayland) system. See
 | launcher | `bin/launcher` | Mac-style dock with icon magnification |
 | portland | `bin/portland` | Portage frontend (search, install, USE config) |
 | hypr-manager | `bin/hypr-manager` | Display layout / workspace-bind GUI |
+| airlock | `bin/airlock` | Wifi / ethernet manager (wpa_supplicant control socket) |
 | askpass | `bin/askpass` | `SUDO_ASKPASS` password dialog |
 | typing-tutor | `bin/typing-tutor` | Lessons for a 3x5 split keyboard layout |
 
@@ -107,6 +108,42 @@ or a layout in `apps/typing-tutor/layouts/`, then run `bin/typing-tutor-lessons`
 Ctrl+= (or Ctrl++, keypad +) larger, Ctrl+- smaller, Ctrl+0 reset, or the A-/A+
 buttons in the title bar (70-180%, kept in `settings.json` beside progress). Formats:
 `ai-artifacts/typing-tutor/lesson-format.md`.
+### airlock
+
+| Tool / service   | Gentoo package                | Used for                                                  |
+|------------------|-------------------------------|-----------------------------------------------------------|
+| `wpa_supplicant` | `net-wireless/wpa_supplicant` | every wifi operation, over the daemon's control socket    |
+| `ip`             | `sys-apps/iproute2`           | link state, IPv4 addresses, default route (`ip -j`)        |
+| `dhcpcd`         | `net-misc/dhcpcd`             | addressing — automatic; airlock never triggers DHCP itself |
+| `sudo`           | `app-admin/sudo`              | `sudo -A ip link set <iface> up\|down` — the only root path |
+
+Airlock talks to the **running** wpa_supplicant through its UNIX control
+socket, so that daemon (the OpenRC `wpa_supplicant` service here) must be
+started with a config that grants your user access and lets the daemon
+persist its own file. In `/etc/wpa_supplicant/wpa_supplicant.conf`:
+
+```
+ctrl_interface=DIR=/var/run/wpa_supplicant GROUP=wheel
+update_config=1
+```
+
+- **`GROUP=wheel`** (or any group you belong to) makes the per-interface
+  socket group-writable, which is what keeps scanning, connecting,
+  forgetting and reordering networks free of sudo. Join the group with
+  `sudo gpasswd -a "$USER" wheel` and log in again; verify with
+  `ls -l /var/run/wpa_supplicant/`.
+- **`update_config=1`** lets the root daemon rewrite its own config on
+  `SAVE_CONFIG`, which is how a new network is saved. Airlock never writes
+  `wpa_supplicant.conf` — without this flag, networks connect but do not
+  persist.
+
+Airlock deliberately does **not** use the D-Bus interface
+(`fi.w1.wpa_supplicant1`): it is bus-activatable, and since the service
+daemon runs without `-u`, activation would start a *second* supplicant
+competing for the same interface.
+
+Root work is limited to bringing a link up or down, which runs through
+`sudo -A` with `bin/askpass` — never inside the app process.
 
 ### Fonts
 
@@ -125,7 +162,7 @@ Missing fonts render as placeholder boxes but break nothing.
 cd ~/dev/widgets
 sudo eselect ruby set 3          # once: points /usr/bin/ruby at 3.4
 GEM_HOME=~/.gem/ruby/3.4.0 bundle install
-./bin/bar                        # or launcher / portland / hypr-manager
+./bin/bar                        # or launcher / portland / hypr-manager / airlock / typing-tutor
 ```
 
 `~/.gem/ruby/3.4.0` is already in ruby 3.4's `Gem.default_path`, so nothing
@@ -160,5 +197,8 @@ missing/stale entries, `--uninstall` removes them. Re-run after moving the repo.
 find test -name '*_test.rb' -exec /usr/bin/ruby -r bundler/setup -Itest {} \;
 ```
 
-Pure-domain and adapter contract tests; no GTK or display required, though
-the adapter tests read the live portage database (read-only).
+Pure-domain and adapter contract tests; no GTK or display required. Adapter
+tests read the live portage database (read-only) and drive a scripted fake
+wpa_supplicant over a temporary socket — nothing talks to the real daemon
+except a handful of read-only smoke tests, which skip themselves when the
+system they describe is absent.
