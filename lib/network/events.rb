@@ -14,8 +14,9 @@ module Network
     IFNAME = /\AIFNAME=\S+\s+/.freeze
     NAME = /\ACTRL-EVENT-(\S+)/.freeze
     BSSID = /\b(\h{2}(?::\h{2}){5})\b/.freeze
-    # Values are bare or double-quoted; a quoted SSID may contain spaces.
-    PAIR = /(\w+)=(?:"([^"]*)"|(\S*))/.freeze
+    # Values are bare or double-quoted; a quoted SSID may contain spaces and
+    # backslash escapes (an SSID with a quote arrives as \").
+    PAIR = /(\w+)=(?:"((?:\\.|[^"\\])*)"|(\S*))/.freeze
 
     TYPES = {
       'SCAN-RESULTS' => :scan_results,

@@ -48,7 +48,8 @@ module Network
         kind: kind,
         operstate: (entry['operstate'] || 'unknown').downcase,
         ipv4: global_ipv4(entry['addr_info']),
-        default_route: name == default_route_holder
+        default_route: name == default_route_holder,
+        flags: entry['flags']
       )
     end
 

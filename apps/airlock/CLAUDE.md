@@ -23,6 +23,15 @@ app in the repo. An ordinary window that does not override it renders as
 text floating over the wallpaper; `assets/airlock.css` sets an opaque
 background as its first rule.
 
+## Launching
+
+`bin/airlock` is the ordinary-window launcher (system Ruby, `bundler/setup`,
+log to `logs/airlock.log`; no layer-shell preload). `desktop/airlock.desktop`
+puts it in wofi's drun list via `bin/install-desktop-entries`; its
+`StartupWMClass` is the application id `com.example.airlock`. Runtime
+prerequisites (wpa_supplicant `ctrl_interface=... GROUP=wheel`, your user in
+`wheel`) are in the repo README, `### airlock`.
+
 ## Smoke-testing the running app
 
 The acceptance path for the UI tasks is the live system, not a test file:

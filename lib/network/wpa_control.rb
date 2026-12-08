@@ -144,8 +144,11 @@ module Network
 
     private
 
+    # wpa_supplicant reads a plain "..." value literally, from the first quote
+    # to the LAST one, with no unescaping (only the P"..." form unescapes), so
+    # a quote or backslash inside a password or SSID goes through as it is.
     def quoted(text)
-      %("#{text.gsub(/([\\"])/) { "\\#{Regexp.last_match(1)}" }}")
+      %("#{text}")
     end
   end
 end

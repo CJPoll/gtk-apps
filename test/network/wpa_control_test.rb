@@ -68,10 +68,12 @@ class NetworkWpaControlTest < Minitest::Test
     assert_equal ['SET_NETWORK 0 ssid "Halda 5G"'], @fake.commands
   end
 
-  def test_set_network_escapes_quotes_and_backslashes
+  # The daemon reads a quoted value literally up to the last quote, so
+  # escaping would store a different key than the one the user typed.
+  def test_set_network_sends_quotes_and_backslashes_literally
     control.set_network(0, 'psk', 'a"b\\c')
 
-    assert_equal ['SET_NETWORK 0 psk "a\\"b\\\\c"'], @fake.commands
+    assert_equal ['SET_NETWORK 0 psk "a"b\\c"'], @fake.commands
   end
 
   def test_set_network_quotes_every_free_text_variable

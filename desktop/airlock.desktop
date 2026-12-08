@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Airlock
+Comment=Wifi and ethernet manager: scan, connect, forget and order networks
+Exec=@WIDGETS_ROOT@/bin/airlock
+Icon=network-wireless
+Terminal=false
+Categories=Network;Settings;
+Keywords=wifi;wireless;network;ethernet;wpa_supplicant;
+StartupWMClass=com.example.airlock

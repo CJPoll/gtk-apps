@@ -9,9 +9,16 @@ module Network
     :operstate,
     :ipv4,
     :default_route,
+    :flags,
     keyword_init: true
   ) do
+    # Whether the interface is administratively up (the `UP` flag), which is
+    # what `ip link set up|down` changes. operstate is only the carrier, so a
+    # disassociated wifi interface or unplugged cable is up with no carrier.
+    # Without flags (older captures) it falls back to operstate.
     def up?
+      return flags.include?('UP') if flags
+
       operstate == 'up'
     end
 

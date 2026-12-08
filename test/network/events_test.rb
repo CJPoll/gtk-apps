@@ -58,6 +58,15 @@ class EventsTest < Minitest::Test
     assert_equal 'KGB Surveillance Van', event.payload[:ssid]
   end
 
+  def test_auth_failure_ssid_may_contain_an_escaped_quote
+    event = parse(
+      '<3>CTRL-EVENT-SSID-TEMP-DISABLED id=5 ssid="say \\"hi\\"" auth_failures=2 duration=20 reason=WRONG_KEY'
+    )
+
+    assert_equal 'say "hi"', event.payload[:ssid]
+    assert_equal :auth_failure, event.type
+  end
+
   def test_auth_failure_ssid_bytes_are_decoded
     event = parse('<3>CTRL-EVENT-SSID-TEMP-DISABLED id=0 ssid="caf\\xc3\\xa9" reason=WRONG_KEY')
 

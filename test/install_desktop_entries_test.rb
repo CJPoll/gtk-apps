@@ -10,7 +10,7 @@ require 'fileutils'
 class InstallDesktopEntriesTest < Minitest::Test
   ROOT = File.expand_path('..', __dir__)
   SCRIPT = File.join(ROOT, 'bin', 'install-desktop-entries')
-  NAMES = %w[typing-tutor portland hypr-manager].freeze
+  NAMES = %w[typing-tutor portland hypr-manager airlock].freeze
   REQUIRED = %w[Type Name Comment Exec Icon Terminal Categories].freeze
 
   def run_script(*args)

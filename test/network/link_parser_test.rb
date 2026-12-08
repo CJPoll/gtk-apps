@@ -81,6 +81,26 @@ class LinkParserTest < Minitest::Test
     assert(links(ADDR_JSON, route_json).none?(&:default_route?))
   end
 
+  # operstate is the carrier, not the admin state: an enabled interface with
+  # no carrier (disassociated wifi, unplugged cable) is up and must offer Down.
+  def test_an_enabled_interface_without_carrier_is_up
+    json = '[{"ifindex":2,"ifname":"wlo1","operstate":"DOWN","flags":["BROADCAST","MULTICAST","UP"],"addr_info":[]}]'
+
+    assert_predicate links(json, '[]').first, :up?
+  end
+
+  def test_an_unknown_operstate_with_the_up_flag_is_up
+    json = '[{"ifindex":3,"ifname":"enp0s13f0u1","operstate":"UNKNOWN","flags":["UP","LOWER_UP"],"addr_info":[]}]'
+
+    assert_predicate links(json, '[]').first, :up?
+  end
+
+  def test_an_interface_without_the_up_flag_is_down_whatever_operstate_says
+    json = '[{"ifindex":2,"ifname":"wlo1","operstate":"UP","flags":["BROADCAST"],"addr_info":[]}]'
+
+    refute_predicate links(json, '[]').first, :up?
+  end
+
   def test_interface_without_an_address_still_appears
     addr_json = '[{"ifindex":2,"ifname":"wlo1","operstate":"DOWN","addr_info":[]}]'
     down = links(addr_json, '[]').first

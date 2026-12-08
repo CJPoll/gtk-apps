@@ -23,7 +23,9 @@ module Airlock
       # SSID-TEMP-DISABLED event decides. :new networks were added by us and
       # are persisted (or deleted) once that outcome is known; :select
       # networks were already the user's and are only re-enabled around.
-      Pending = Struct.new(:id, :ssid, :kind, keyword_init: true)
+      # `held_off` is the ids the user had disabled before SELECT_NETWORK ran,
+      # which restoring auto-join must not turn back on.
+      Pending = Struct.new(:id, :ssid, :kind, :held_off, keyword_init: true)
 
       OK = 'OK'
       NETWORK_ID = /\A\d+\z/.freeze
@@ -45,12 +47,35 @@ module Airlock
         end
       end
 
+      # What opening the first wifi interface produced: a manager, or the
+      # reason there is none (`error` is nil when the machine simply has no
+      # wireless interface).
+      Opened = Struct.new(:manager, :error, keyword_init: true)
+
       attr_reader :interface
+
+      class << self
+        # Builds the manager for the first usable interface. A socket that is
+        # there but unreachable (the user lacks the ctrl_interface group, or
+        # the daemon hangs) raises from the constructor; that becomes a
+        # message for the window to show, never an exception out of
+        # `activate`.
+        def open(interfaces: available_interfaces)
+          interface = interfaces.first
+          return Opened.new unless interface
+
+          Opened.new(manager: new(interface: interface))
+        rescue Network::WpaSocket::Error, Network::WpaControl::Error, Network::WpaEvents::Error,
+               SystemCallError => e
+          Opened.new(error: "wifi unavailable: #{e.message}. Is your user in the wpa_supplicant " \
+                            'ctrl_interface group (wheel)? See the README.')
+        end
+      end
 
       def initialize(interface:, control: nil, events: nil)
         @interface = interface
         @control = control || Network::WpaControl.new(interface: interface)
-        @events = events || Network::WpaEvents.new(interface: interface)
+        @events = events || open_events(interface)
         @scanning = false
         @pending = nil
       end
@@ -169,8 +194,10 @@ module Airlock
       # are re-enabled once the connection completes.
       def connect_known(id)
         guard("connecting to network #{id}") do
+          abandon_pending
+          held_off = disabled_ids
           ok!(control.select_network(id), 'select network')
-          @pending = Pending.new(id: id, ssid: nil, kind: :select)
+          @pending = Pending.new(id: id, ssid: nil, kind: :select, held_off: held_off)
           id
         end
       end
@@ -179,8 +206,11 @@ module Airlock
         configure_and_connect(ssid, [%w[key_mgmt NONE]])
       end
 
+      # `key_mgmt` is stated because wpa_supplicant's default (WPA-PSK WPA-EAP)
+      # leaves out SAE, so a WPA3-only network would never match. Listing both
+      # lets the daemon pick whichever the access point offers.
       def connect_psk(ssid, passphrase)
-        configure_and_connect(ssid, [['psk', passphrase]])
+        configure_and_connect(ssid, [['key_mgmt', 'WPA-PSK SAE'], ['psk', passphrase]])
       end
 
       def connect_eap(ssid, identity:, password:)
@@ -192,6 +222,7 @@ module Airlock
       # Answers with the networks that remain, so the caller re-renders from
       # the daemon's state rather than its own bookkeeping.
       def forget(id)
+        abandon_pending(except: id)
         guard("forgetting network #{id}") do
           ok!(control.remove_network(id), 'remove network')
           ok!(control.save_config, 'save configuration')
@@ -204,6 +235,7 @@ module Airlock
       # renumbered densely on every move: swapping two values accumulates
       # duplicates and the order stops meaning anything.
       def reorder(ordered_ids)
+        abandon_pending
         guard('reordering networks') do
           ordered_ids.each_with_index do |id, index|
             ok!(control.set_network(id, PRIORITY, ordered_ids.length - index), 'set priority')
@@ -232,6 +264,14 @@ module Airlock
 
       attr_reader :control, :events
 
+      # The control socket is already open; a failed ATTACH must not leak it.
+      def open_events(interface)
+        Network::WpaEvents.new(interface: interface)
+      rescue StandardError
+        quietly { @control.close }
+        raise
+      end
+
       # --- event routing --------------------------------------------------
 
       def dispatch(event)
@@ -248,8 +288,10 @@ module Airlock
 
         if pending
           guard('finishing the connection') do
+            # Re-enable first: SAVE_CONFIG persists enable state, and the
+            # select that started this attempt disabled the other networks.
+            restore_auto_join(pending)
             ok!(control.save_config, 'save configuration') if pending.kind == :new
-            restore_auto_join if pending.kind == :select
           end
         end
 
@@ -264,6 +306,7 @@ module Airlock
           # password changed is the user's to fix, not ours to discard.
           guard('removing the rejected network') { control.remove_network(pending.id) }
         end
+        guard('restoring auto-join') { restore_auto_join(pending) } if pending
 
         notify(:auth_failure, event.payload[:ssid] || pending&.ssid)
       end
@@ -283,9 +326,26 @@ module Airlock
       # Undoes SELECT_NETWORK's side effect. Temporarily disabled networks are
       # left alone — that flag is the daemon's own auth-failure back-off, and
       # re-enabling them would restart the retry storm.
-      def restore_auto_join
+      # An attempt that ended without CONNECTED or a wrong-key event (an AP
+      # out of range, CONN_FAILED, a rejected EAP login) never clears itself.
+      # Before anything else touches the daemon, or saves its config, the
+      # attempt is undone: its unsaved :new entry is removed and the networks
+      # its SELECT_NETWORK disabled are re-enabled. `except` is a network the
+      # caller is about to remove itself.
+      def abandon_pending(except: nil)
+        pending = @pending
+        return unless pending
+
+        @pending = nil
+        quietly { control.remove_network(pending.id) } if pending.kind == :new && pending.id != except
+        quietly { restore_auto_join(pending) }
+      end
+
+      # Networks the user had disabled before the select stay disabled.
+      def restore_auto_join(pending)
         Network::NetworkList.parse(control.list_networks).each do |network|
           next if network.current? || network.temp_disabled?
+          next if pending.held_off.to_a.include?(network.id)
 
           control.enable_network(network.id)
         end
@@ -300,9 +360,11 @@ module Airlock
 
       def configure_and_connect(ssid, variables)
         guard("connecting to #{ssid}") do
+          abandon_pending
+          held_off = disabled_ids
           id = add_network
           build(id, [['ssid', ssid], *variables])
-          @pending = Pending.new(id: id, ssid: ssid, kind: :new)
+          @pending = Pending.new(id: id, ssid: ssid, kind: :new, held_off: held_off)
           id
         end
       end
@@ -314,9 +376,16 @@ module Airlock
           ok!(control.set_network(id, variable, value), "set #{variable}")
         end
         ok!(control.enable_network(id), 'enable network')
+        # ENABLE_NETWORK alone leaves an existing association in place, so a
+        # new network would never be tried while connected elsewhere.
+        ok!(control.select_network(id), 'select network')
       rescue StandardError
         quietly { control.remove_network(id) }
         raise
+      end
+
+      def disabled_ids
+        Network::NetworkList.parse(control.list_networks).select(&:disabled?).map(&:id)
       end
 
       def add_network

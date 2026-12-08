@@ -40,7 +40,8 @@ Hyprland (Wayland) system. Current apps:
   with link up/down. Speaks the wpa_supplicant control-socket protocol
   directly as the user (group `wheel`), event-driven off an `ATTACH` socket;
   `SAVE_CONFIG` lets the root daemon persist config, so the app never writes
-  wpa_supplicant.conf. Ordinary window; the only root path is
+  wpa_supplicant.conf. Ordinary window (`bin/airlock`, desktop entry
+  `desktop/airlock.desktop`); the only root path is
   `sudo -A ip link set`. Shared plumbing lives in `lib/network`.
 - **greeter** — planned: controller-navigable greetd greeter (fullscreen, not
   layer-shell; deployed to /opt so the unprivileged greetd user can run it).

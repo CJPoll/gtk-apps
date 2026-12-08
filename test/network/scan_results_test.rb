@@ -61,6 +61,19 @@ class ScanResultsTest < Minitest::Test
     refute_includes parse.map(&:ssid), ''
   end
 
+  def test_nul_filled_hidden_networks_are_dropped
+    # Cloaked beacons often broadcast an SSID of NUL bytes, which wpa_supplicant
+    # prints as \\x00 escapes. A NUL cannot be shown (GTK labels raise on it),
+    # so such a row is a hidden network, not a name.
+    text = <<~RESULTS
+      #{HEADER}
+      88:da:36:71:ee:de\t5745\t-66\t[WPA2-PSK-CCMP][ESS]\t\\x00\\x00\\x00
+      06:da:36:71:ee:df\t5975\t-78\t[WPA2-PSK-CCMP][ESS]\tGoat
+    RESULTS
+
+    assert_equal ['Goat'], parse(text).map(&:ssid)
+  end
+
   def test_duplicate_ssids_collapse_to_the_strongest_signal
     text = <<~RESULTS
       #{HEADER}

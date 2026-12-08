@@ -44,7 +44,9 @@ module Network
     def build(columns, known_ssids)
       bssid, frequency, signal, flags, raw_ssid = columns
       ssid = Ssid.decode(raw_ssid)
-      return if ssid.empty?
+      # An empty or NUL-bearing SSID is a hidden (cloaked) network: nothing
+      # displayable, and a NUL makes GTK labels raise.
+      return if ssid.empty? || ssid.include?("\0")
       return unless integer?(frequency) && integer?(signal)
 
       AccessPoint.new(

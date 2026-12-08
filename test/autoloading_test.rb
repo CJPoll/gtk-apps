@@ -16,6 +16,8 @@ class AutoloadingTest < Minitest::Test
     assert_equal Airlock, roots[app_dir('airlock')]
     assert_equal Portland, roots[app_dir('portland')]
     assert_equal HyprManager, roots[app_dir('hypr-manager')]
+    assert_equal Bar, roots[app_dir('bar')]
+    assert_equal TypingTutor, roots[app_dir('typing-tutor')]
   end
 
   private

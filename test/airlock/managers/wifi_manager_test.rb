@@ -138,11 +138,11 @@ class AirlockWifiManagerTest < Minitest::Test
     wifi = manager
     wifi.connect_known(1)
 
-    assert_equal [[:select_network, 1]], @control.calls
+    assert_equal [[:list_networks], [:select_network, 1]], @control.calls
   end
 
   def test_connecting_to_a_known_network_never_saves_the_config
-    wifi = manager(list_networks: AFTER_SELECT)
+    wifi = manager(list_networks: [NETWORKS, AFTER_SELECT])
     wifi.connect_known(1)
     pump(connected(id: 1))
 
@@ -152,7 +152,7 @@ class AirlockWifiManagerTest < Minitest::Test
   # SELECT_NETWORK disables every other network, which would kill auto-join
   # for good if it were left that way.
   def test_a_completed_selection_re_enables_the_other_networks
-    wifi = manager(list_networks: AFTER_SELECT)
+    wifi = manager(list_networks: [NETWORKS, AFTER_SELECT])
     wifi.connect_known(1)
     pump(connected(id: 1))
 
@@ -160,47 +160,103 @@ class AirlockWifiManagerTest < Minitest::Test
   end
 
   def test_re_enabling_leaves_temporarily_disabled_networks_alone
-    wifi = manager(list_networks: AFTER_SELECT)
+    wifi = manager(list_networks: [NETWORKS, AFTER_SELECT])
     wifi.connect_known(1)
     pump(connected(id: 1))
 
     refute @control.called?(:enable_network, 2)
   end
 
+  # Network 1 is disabled in NETWORKS: the user did that, so it stays off.
+  def test_re_enabling_leaves_networks_the_user_disabled_alone
+    after = "network id / ssid / bssid / flags\n0\tHalda\tany\t[DISABLED]\n" \
+            "1\tCafe Wifi\tany\t[DISABLED]\n2\tOld Office\tany\t[CURRENT]\n"
+    wifi = manager(list_networks: [NETWORKS, after])
+    wifi.connect_known(2)
+    pump(connected(id: 2))
+
+    assert @control.called?(:enable_network, 0)
+    refute @control.called?(:enable_network, 1)
+  end
+
+  def test_a_wrong_key_re_enables_the_networks_the_select_disabled
+    wifi = manager(list_networks: [NETWORKS, AFTER_SELECT])
+    wifi.connect_known(1)
+    pump(wrong_key(id: 1, ssid: 'Cafe Wifi'))
+
+    assert @control.called?(:enable_network, 0)
+  end
+
   # --- connecting to a new network ----------------------------------------
+
+  # ENABLE_NETWORK alone does not move an existing association, so the new
+  # network must also be selected or nothing happens while connected.
+  def test_a_new_network_is_selected_not_only_enabled
+    wifi = manager(add_network: "7\n")
+    wifi.connect_psk('Cafe Wifi', 'hunter2')
+
+    assert_operator @control.commands.index(:select_network), :>, @control.commands.index(:enable_network)
+    assert @control.called?(:select_network, 7)
+  end
+
+  # wpa_supplicant's default key_mgmt omits SAE, so WPA3-only networks need it
+  # stated.
+  def test_a_psk_network_allows_sae_key_management
+    wifi = manager(add_network: "7\n")
+    wifi.connect_psk('Cafe Wifi', 'hunter2')
+
+    assert @control.called?(:set_network, 7, 'key_mgmt', 'WPA-PSK SAE')
+  end
+
+  # The select disabled the other networks; SAVE_CONFIG must not persist that.
+  def test_a_new_network_re_enables_others_before_saving
+    wifi = manager(add_network: "7\n", list_networks: [NETWORKS, AFTER_SELECT])
+    wifi.connect_psk('Cafe Wifi', 'hunter2')
+    pump(connected(id: 7))
+
+    commands = @control.commands
+    assert_operator commands.rindex(:enable_network), :<, commands.index(:save_config)
+  end
 
   def test_connect_psk_configures_and_enables_a_new_network
     wifi = manager(add_network: "7\n")
     wifi.connect_psk('Cafe Wifi', 'hunter2')
 
-    assert_equal [[:add_network],
+    assert_equal [[:list_networks],
+                  [:add_network],
                   [:set_network, 7, 'ssid', 'Cafe Wifi'],
+                  [:set_network, 7, 'key_mgmt', 'WPA-PSK SAE'],
                   [:set_network, 7, 'psk', 'hunter2'],
-                  [:enable_network, 7]], @control.calls
+                  [:enable_network, 7],
+                  [:select_network, 7]], @control.calls
   end
 
   def test_connect_open_sets_no_credentials
     wifi = manager(add_network: "7\n")
     wifi.connect_open('Cafe Wifi')
 
-    assert_equal [[:add_network],
+    assert_equal [[:list_networks],
+                  [:add_network],
                   [:set_network, 7, 'ssid', 'Cafe Wifi'],
                   [:set_network, 7, 'key_mgmt', 'NONE'],
-                  [:enable_network, 7]], @control.calls
+                  [:enable_network, 7],
+                  [:select_network, 7]], @control.calls
   end
 
   def test_connect_eap_configures_peap_mschapv2
     wifi = manager(add_network: "7\n")
     wifi.connect_eap('Startup BLDG1', identity: 'cjpoll', password: 'hunter2')
 
-    assert_equal [[:add_network],
+    assert_equal [[:list_networks],
+                  [:add_network],
                   [:set_network, 7, 'ssid', 'Startup BLDG1'],
                   [:set_network, 7, 'key_mgmt', 'WPA-EAP'],
                   [:set_network, 7, 'eap', 'PEAP'],
                   [:set_network, 7, 'identity', 'cjpoll'],
                   [:set_network, 7, 'password', 'hunter2'],
                   [:set_network, 7, 'phase2', 'auth=MSCHAPV2'],
-                  [:enable_network, 7]], @control.calls
+                  [:enable_network, 7],
+                  [:select_network, 7]], @control.calls
   end
 
   # The whole point of deferring SAVE_CONFIG: only credentials that worked
@@ -259,6 +315,65 @@ class AirlockWifiManagerTest < Minitest::Test
 
     assert_includes message, 'Cafe Wifi'
     refute_includes message, 'hunter2'
+  end
+
+  # --- opening ---------------------------------------------------------
+
+  def test_open_reports_an_unreachable_socket_instead_of_raising
+    opened = Airlock::Managers::WifiManager.open(interfaces: ['airlock-test-nonexistent0'])
+
+    assert_nil opened.manager
+    assert_match(/wifi unavailable/, opened.error)
+    assert_match(/wheel/, opened.error)
+  end
+
+  def test_open_with_no_wireless_interface_is_not_an_error
+    opened = Airlock::Managers::WifiManager.open(interfaces: [])
+
+    assert_nil opened.manager
+    assert_nil opened.error
+  end
+
+  # --- attempts that never resolve -----------------------------------------
+
+  # An AP out of range or an EAP rejection sends neither CONNECTED nor a
+  # wrong-key event, so the next action has to undo the stale attempt.
+  def test_a_stale_new_network_is_removed_before_the_next_attempt
+    wifi = manager(add_network: ["7\n", "8\n"], list_networks: [NETWORKS, AFTER_SELECT])
+    wifi.connect_psk('Cafe Wifi', 'hunter2')
+    wifi.connect_psk('Other', 'hunter3')
+
+    assert @control.called?(:remove_network, 7)
+    assert @control.called?(:enable_network, 0)
+  end
+
+  def test_a_stale_attempt_does_not_make_the_next_one_think_networks_were_user_disabled
+    wifi = manager(add_network: ["7\n", "8\n"],
+                   list_networks: [NETWORKS, AFTER_SELECT, NETWORKS, AFTER_SELECT])
+    wifi.connect_psk('Cafe Wifi', 'hunter2')
+    wifi.connect_psk('Other', 'hunter3')
+    pump(connected(id: 8))
+
+    assert_operator @control.calls_of(:enable_network).count([:enable_network, 0]), :>=, 2
+  end
+
+  def test_forgetting_a_network_undoes_a_stale_attempt_before_saving
+    wifi = manager(add_network: "7\n", list_networks: [NETWORKS, AFTER_SELECT])
+    wifi.connect_psk('Cafe Wifi', 'hunter2')
+    wifi.forget(2)
+
+    commands = @control.commands
+    assert_operator commands.rindex(:enable_network), :<, commands.rindex(:save_config)
+    assert @control.called?(:remove_network, 7)
+  end
+
+  def test_reordering_undoes_a_stale_attempt_before_saving
+    wifi = manager(add_network: "7\n", list_networks: [NETWORKS, AFTER_SELECT])
+    wifi.connect_psk('Cafe Wifi', 'hunter2')
+    wifi.reorder([0, 1, 2])
+
+    assert @control.called?(:remove_network, 7)
+    assert_operator @control.commands.rindex(:enable_network), :<, @control.commands.rindex(:save_config)
   end
 
   # --- wrong password -----------------------------------------------------

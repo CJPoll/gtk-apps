@@ -38,10 +38,9 @@ module Airlock
     # is a machine with no wireless interface, which the panel says outright
     # rather than failing later on every button.
     def build_wifi_manager
-      interface = Managers::WifiManager.available_interfaces.first
-      return nil unless interface
-
-      Managers::WifiManager.new(interface: interface)
+      opened = Managers::WifiManager.open
+      @startup_error = opened.error
+      opened.manager
     end
 
     # The only place in the app that hands anything a privileged capability.
@@ -55,6 +54,7 @@ module Airlock
 
       @banner = UI::ErrorBanner.new
       root.append(@banner)
+      @banner.report(@startup_error) if @startup_error
       root.append(@wifi ? build_wifi_panel : missing_interface_notice)
       root.append(build_interfaces_panel)
 
