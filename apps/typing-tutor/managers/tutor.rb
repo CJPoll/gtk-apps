@@ -2,7 +2,7 @@
 
 module TypingTutor
   module Managers
-    # The typing tutor's use cases: the lesson list (statuses, unlocks) and a
+    # The typing tutor's use cases: the lesson list (statuses) and a
     # run (keys in, session, scoring, progress saved). Every outer effect is
     # injected: yaml (reads data files), lesson_files, progress_store, settings_store, clock
     # and rng, so a test fakes each one. Every method returns a
@@ -44,17 +44,12 @@ module TypingTutor
         snapshot
       end
 
-      # Refuses a locked or unknown lesson here, not only in the list UI.
+      # Any lesson may be chosen; an unknown id is refused.
       def choose(lesson_id)
         return snapshot if @screen == :error
 
         lesson = @lessons.find { |l| l.id == lesson_id }
         return to_lessons("No lesson #{lesson_id} in layout #{@layout_id}.") unless lesson
-
-        unless @progress.unlocked?(@layout_id, @lessons, lesson_id)
-          before = @lessons.select { |l| l.order < lesson.order }.max_by(&:order)
-          return to_lessons("#{lesson.title} is locked: pass #{before.id} (#{before.title}) first.")
-        end
 
         begin_run(lesson)
       end
@@ -103,7 +98,7 @@ module TypingTutor
 
       def next_lesson
         following = @lesson && @lessons.find { |l| l.order == @lesson.order + 1 }
-        return to_lessons(nil) unless following && @progress.unlocked?(@layout_id, @lessons, following.id)
+        return to_lessons(nil) unless following
 
         begin_run(following)
       end

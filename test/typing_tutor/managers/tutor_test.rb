@@ -139,7 +139,7 @@ class TypingTutorTutorTest < Minitest::Test
     snap = tutor.start
 
     assert_equal :lessons, snap.screen
-    assert_equal %i[open locked], snap.lessons.map(&:state)
+    assert_equal %i[untaken untaken], snap.lessons.map(&:state)
     assert_nil snap.message
   end
 
@@ -191,13 +191,13 @@ class TypingTutorTutorTest < Minitest::Test
     assert_empty @store.saves
   end
 
-  def test_stored_progress_unlocks_lessons
+  def test_stored_progress_restores_statuses
     data = TypingTutor::Domain::Progress.empty
                                         .record('02-alternation', '01-home-row',
                                                 TypingTutor::Domain::Scoring::Result.new(wpm: 30.0, accuracy: 1.0, passed: true))
                                         .to_h
 
-    assert_equal %i[passed open], tutor(store: FakeStore.new(data: data)).start.lessons.map(&:state)
+    assert_equal %i[passed untaken], tutor(store: FakeStore.new(data: data)).start.lessons.map(&:state)
   end
 
   # --- choose --------------------------------------------------------------
@@ -215,14 +215,14 @@ class TypingTutorTutorTest < Minitest::Test
     assert_nil snap.result
   end
 
-  def test_a_locked_lesson_is_refused_by_the_manager
+  def test_any_lesson_can_be_chosen_whatever_the_progress
     t = tutor
     t.start
 
     snap = t.choose('02-bottom-index')
 
-    assert_equal :lessons, snap.screen
-    assert_includes snap.message, '01-home-row'
+    assert_equal :drill, snap.screen
+    assert_equal '02-bottom-index', snap.lesson.id
   end
 
   def test_an_unknown_lesson_id_is_refused
@@ -283,10 +283,10 @@ class TypingTutorTutorTest < Minitest::Test
     assert_equal 1, @store.saves.size
     lessons = @store.saves.first.dig('layouts', '02-alternation', 'lessons')
     assert_equal true, lessons.dig('01-home-row', 'passed')
-    assert_equal %i[passed open], snap.lessons.map(&:state)
+    assert_equal %i[passed untaken], snap.lessons.map(&:state)
   end
 
-  def test_a_failing_run_saves_but_does_not_unlock
+  def test_a_failing_run_saves_and_marks_the_lesson_attempted
     t = started
     tap(t, 's')
     3.times { tap(t, 'o') }
@@ -295,7 +295,7 @@ class TypingTutorTutorTest < Minitest::Test
 
     refute snap.result.passed
     assert_equal 1, @store.saves.size
-    assert_equal %i[open locked], snap.lessons.map(&:state)
+    assert_equal %i[attempted untaken], snap.lessons.map(&:state)
   end
 
   def test_escape_aborts_without_saving
@@ -362,7 +362,7 @@ class TypingTutorTutorTest < Minitest::Test
     assert_equal 0, snap.stats.typed
   end
 
-  def test_next_when_the_next_lesson_is_locked_returns_to_the_list
+  def test_next_goes_to_the_following_lesson_even_if_this_one_was_not_passed
     t = started
     tap(t, 's')
     3.times { tap(t, 'o') }
@@ -370,7 +370,16 @@ class TypingTutorTutorTest < Minitest::Test
 
     snap = t.next_lesson
 
-    assert_equal :lessons, snap.screen
+    assert_equal :drill, snap.screen
+    assert_equal '02-bottom-index', snap.lesson.id
+  end
+
+  def test_next_after_the_last_lesson_returns_to_the_list
+    t = tutor
+    t.start
+    t.choose('02-bottom-index')
+
+    assert_equal :lessons, t.next_lesson.screen
   end
 
   def test_a_failed_save_is_reported_not_raised

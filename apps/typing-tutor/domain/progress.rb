@@ -2,10 +2,11 @@
 
 module TypingTutor
   module Domain
-    # Lesson unlocks and best scores, per layout. Immutable: record returns a
-    # new Progress. Lesson 1 is always open; lesson N opens once lesson N-1
-    # has been passed. `passed` is set once and never unset. Records for a
-    # lesson id no longer in the series are kept (to_h) but ignored.
+    # Each lesson's status and best scores, per layout. Immutable: record
+    # returns a new Progress. Every lesson can be chosen at any time; a lesson
+    # is :passed once a run met its bar (set once, never unset), :attempted
+    # when it has runs but no pass, else :untaken. Records for a lesson id no
+    # longer in the series are kept (to_h) but ignored.
     #
     # Stored form (ProgressStore writes it as JSON):
     #   {"schema_version" => 1, "layouts" => {"02-alternation" => {"lessons" => {
@@ -47,27 +48,19 @@ module TypingTutor
         self.class.new(layouts)
       end
 
-      # One LessonStatus per lesson, state :passed, :open or :locked.
+      # One LessonStatus per lesson, state :passed, :attempted or :untaken.
       def statuses(layout_id, lessons)
         records = @layouts.dig(layout_id, 'lessons') || {}
-        previous_passed = true
         lessons.sort_by(&:order).map do |lesson|
           rec = records.fetch(lesson.id, {})
-          passed = rec['passed'] == true
-          state = if passed then :passed
-                  elsif previous_passed then :open
-                  else :locked
+          runs = rec.fetch('runs', 0)
+          state = if rec['passed'] == true then :passed
+                  elsif runs.positive? then :attempted
+                  else :untaken
                   end
-          previous_passed = passed
           LessonStatus.new(id: lesson.id, order: lesson.order, title: lesson.title, state: state,
-                           runs: rec.fetch('runs', 0), best_wpm: rec['best_wpm'], best_accuracy: rec['best_accuracy'])
+                           runs: runs, best_wpm: rec['best_wpm'], best_accuracy: rec['best_accuracy'])
         end
-      end
-
-      # Whether a lesson may be chosen (passed or open).
-      def unlocked?(layout_id, lessons, lesson_id)
-        status = statuses(layout_id, lessons).find { |s| s.id == lesson_id }
-        !status.nil? && status.state != :locked
       end
     end
   end

@@ -78,13 +78,14 @@ list.tt-lessons > row:disabled {
 
 .tt-lesson-state.passed {
     color: #00f3ff;
+    font-weight: bold;
 }
 
-.tt-lesson-state.open {
+.tt-lesson-state.attempted {
     color: #f1fa8c;
 }
 
-.tt-lesson-state.locked {
+.tt-lesson-state.untaken {
     color: #5a5b7d;
 }
 

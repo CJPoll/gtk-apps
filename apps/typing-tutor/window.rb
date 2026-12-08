@@ -83,7 +83,7 @@ module TypingTutor
     def build_lessons_page
       page = vbox(14)
       page.append(label('Typing Tutor', 'tt-heading'))
-      page.append(label('Pick a lesson. Each one opens when you pass the one before it.', 'tt-subtle'))
+      page.append(label('Pick any lesson, in any order. Passed lessons are marked.', 'tt-subtle'))
       @lessons_message = label('', 'tt-message')
       @lessons_message.wrap = true
       page.append(@lessons_message)
@@ -166,12 +166,13 @@ module TypingTutor
       show_message(@lessons_message, snap.message)
       return unless entering
 
-      @lesson_list.render(snap.lessons)
+      @lesson_list.render(snap.lessons, current_id: @last_lesson_id)
       @stack.visible_child_name = 'lessons'
       @lesson_list.focus_selected
     end
 
     def render_drill(snap)
+      @last_lesson_id = snap.lesson.id
       @drill_title.text = snap.lesson.title
       @drill_goal.text = snap.lesson.goal
       @stats.render(snap.stats)

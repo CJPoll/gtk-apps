@@ -22,21 +22,28 @@ class TypingTutorProgressTest < Minitest::Test
 
   def states(progress, layout_id = LAYOUT) = progress.statuses(layout_id, lessons).map(&:state)
 
-  def test_fresh_progress_opens_only_lesson_one
-    assert_equal %i[open locked locked], states(Progress.empty)
+  def test_fresh_progress_has_every_lesson_untaken
+    assert_equal %i[untaken untaken untaken], states(Progress.empty)
   end
 
-  def test_passing_unlocks_the_next_lesson
-    progress = Progress.empty.record(LAYOUT, '01-home-row', result)
+  def test_passing_marks_only_that_lesson_and_gates_nothing
+    progress = Progress.empty.record(LAYOUT, '03-bottom-index', result)
 
-    assert_equal %i[passed open locked], states(progress)
+    assert_equal %i[untaken untaken passed], states(progress)
   end
 
-  def test_a_failed_run_does_not_unlock
+  def test_a_failed_run_is_attempted_not_passed
     progress = Progress.empty.record(LAYOUT, '01-home-row', result(passed: false))
 
-    assert_equal %i[open locked locked], states(progress)
+    assert_equal %i[attempted untaken untaken], states(progress)
     assert_equal 1, progress.statuses(LAYOUT, lessons).first.runs
+  end
+
+  def test_a_later_pass_replaces_attempted
+    progress = Progress.empty.record(LAYOUT, '01-home-row', result(passed: false))
+                       .record(LAYOUT, '01-home-row', result)
+
+    assert_equal %i[passed untaken untaken], states(progress)
   end
 
   def test_best_scores_are_kept_separately
@@ -60,7 +67,7 @@ class TypingTutorProgressTest < Minitest::Test
   def test_records_are_per_layout
     progress = Progress.empty.record(LAYOUT, '01-home-row', result)
 
-    assert_equal %i[open locked locked], states(progress, '01-balanced')
+    assert_equal %i[untaken untaken untaken], states(progress, '01-balanced')
   end
 
   def test_unknown_lesson_ids_are_kept_but_ignored
@@ -70,7 +77,7 @@ class TypingTutorProgressTest < Minitest::Test
 
     progress = Progress.from_h(hash)
 
-    assert_equal %i[open locked locked], states(progress)
+    assert_equal %i[untaken untaken untaken], states(progress)
     assert_equal hash, progress.to_h
   end
 
@@ -89,6 +96,6 @@ class TypingTutorProgressTest < Minitest::Test
     empty = Progress.empty
     empty.record(LAYOUT, '01-home-row', result)
 
-    assert_equal %i[open locked locked], states(empty)
+    assert_equal %i[untaken untaken untaken], states(empty)
   end
 end
