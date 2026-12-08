@@ -10,6 +10,7 @@ GTK4 + Ruby desktop applications for a Hyprland (Wayland) system. See
 | portland | `bin/portland` | Portage frontend (search, install, USE config) |
 | hypr-manager | `bin/hypr-manager` | Display layout / workspace-bind GUI |
 | askpass | `bin/askpass` | `SUDO_ASKPASS` password dialog |
+| typing-tutor | `bin/typing-tutor` | Lessons for a 3x5 split keyboard layout |
 
 ## System Dependencies
 
@@ -94,6 +95,16 @@ Each display card's **Identify screen** button flashes a large overlay
 (display number, port, model) on that physical monitor for a couple of
 seconds. It is a layer-shell surface, so `bin/hypr-manager` preloads
 `libgtk4-layer-shell` (package `gui-libs/gtk4-layer-shell`, USE=introspection).
+
+### typing-tutor
+
+No extra dependency. `bin/typing-tutor [--layout ID] [--keymap ID] [--input physical|keysym]`
+(`--help` for details). Lessons are generated YAML in
+`apps/typing-tutor/lessons/<layout>/`; edit `apps/typing-tutor/data/lesson-plan.yaml`
+or a layout in `apps/typing-tutor/layouts/`, then run `bin/typing-tutor-lessons`
+(`--check` reports stale lessons). Progress is kept in
+`${XDG_STATE_HOME:-~/.local/state}/typing-tutor/progress.json`. Formats:
+`ai-artifacts/typing-tutor/lesson-format.md`.
 
 ### Fonts
 

@@ -28,6 +28,13 @@ Hyprland (Wayland) system. Current apps:
   (number, port, model) appears on that physical output for ~2.5s, so it is
   the one app that is an ordinary window plus layer-shell overlays
   (bin/hypr-manager preloads libgtk4-layer-shell for this).
+- **typing-tutor** — lessons for a 3x5 split keyboard layout: the current
+  item neon cyan, the next two yellow, errors red, and a split-keyboard
+  matrix that lights held keys. Ordinary window; run `bin/typing-tutor`.
+  Lessons are generated YAML in `apps/typing-tutor/lessons/<layout>/`;
+  edit `data/lesson-plan.yaml` or `layouts/*.yaml`, then
+  `bin/typing-tutor-lessons` (`--check` finds stale lessons). Design:
+  `ai-artifacts/typing-tutor/design.md`.
 - **greeter** — planned: controller-navigable greetd greeter (fullscreen, not
   layer-shell; deployed to /opt so the unprivileged greetd user can run it).
   See `ai-artifacts/greeter.md` for its design.
