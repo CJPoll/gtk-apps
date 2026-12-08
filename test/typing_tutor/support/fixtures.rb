@@ -52,6 +52,19 @@ module TypingTutorFixtures
     )
   end
 
+  # The default keymap (keymaps/qwerty-positions.yaml) as its loaded hash.
+  def keymap_hash
+    {
+      'schema_version' => 1, 'id' => 'qwerty-positions',
+      'halves' => {
+        'left' => { 'top' => [24, 25, 26, 27, 28], 'home' => [38, 39, 40, 41, 42], 'bottom' => [52, 53, 54, 55, 56] },
+        'right' => { 'top' => [29, 30, 31, 32, 33], 'home' => [43, 44, 45, 46, 47], 'bottom' => [57, 58, 59, 60, 61] }
+      }
+    }
+  end
+
+  def keymap = TypingTutor::Domain::Keymap.build(keymap_hash)
+
   def table_text(rows)
     "| combination | count |\n|---|---|\n" + rows.map { |c, n| "| #{c} | #{n} |\n" }.join
   end
