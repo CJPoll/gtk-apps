@@ -11,7 +11,8 @@ module TypingTutor
     #   stats     Scoring::Live (drill)
     #   result    Scoring::Result once the run finished, else nil
     #   message   an error or notice line to show, or nil
+#   font_scale FontScale: the text size to render at
     Snapshot = Struct.new(:screen, :lessons, :lesson, :spans, :keyboard, :stats, :result, :message,
-                          keyword_init: true)
+                          :font_scale, keyword_init: true)
   end
 end

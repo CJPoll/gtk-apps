@@ -21,9 +21,14 @@ module TypingTutor
         layout_id: options.fetch(:layout), keymap_id: options.fetch(:keymap), input_mode: options.fetch(:input),
         yaml: Adapters::YamlFiles, lesson_files: Adapters::LessonFiles.new(File.join(APP_ROOT, 'lessons')),
         progress_store: Adapters::ProgressStore.new(Adapters::ProgressStore.default_path(ENV)),
+        settings_store: Adapters::SettingsStore.new(Adapters::SettingsStore.default_path(ENV)),
         clock: Adapters::MonotonicClock.new, rng: Random.new, app_root: APP_ROOT
       )
 
+      @font_css = Gtk::CssProvider.new
+      Gtk::StyleContext.add_provider_for_display(Gdk::Display.default, @font_css,
+                                                 Gtk::StyleProvider::PRIORITY_USER + 1)
+      build_header
       build_pages
       connect_keys
       signal_connect('notify::is-active') { render(@tutor.release_all) unless active? }
@@ -32,6 +37,37 @@ module TypingTutor
     end
 
     private
+
+    # --- text size ---------------------------------------------------------
+
+    # A- / percent (click to reset) / A+ in the title bar. Not focusable, so
+    # a click never moves focus and Space or Return still reach the lesson.
+    def build_header
+      bar = Gtk::HeaderBar.new
+      @zoom_out = zoom_button('A-', 'Smaller text (Ctrl+-)') { render(@tutor.zoom_out) }
+      @zoom_reset = zoom_button('100%', 'Reset text size (Ctrl+0)') { render(@tutor.zoom_reset) }
+      @zoom_in = zoom_button('A+', 'Larger text (Ctrl+=)') { render(@tutor.zoom_in) }
+      [@zoom_in, @zoom_reset, @zoom_out].each { |b| bar.pack_end(b) }
+      set_titlebar(bar)
+    end
+
+    def zoom_button(text, tooltip, &action)
+      b = Gtk::Button.new(label: text)
+      b.focusable = false
+      b.tooltip_text = tooltip
+      b.signal_connect('clicked', &action)
+      b
+    end
+
+    def apply_font_scale(scale)
+      return if scale == @applied_scale
+
+      @applied_scale = scale
+      @font_css.load(data: UI::FontCss.build(scale))
+      @zoom_reset.label = "#{scale.percent}%"
+      @zoom_in.sensitive = !scale.at_max?
+      @zoom_out.sensitive = !scale.at_min?
+    end
 
     # --- pages -------------------------------------------------------------
 
@@ -113,6 +149,7 @@ module TypingTutor
     def render(snap)
       previous = @screen
       @screen = snap.screen
+      apply_font_scale(snap.font_scale)
       case snap.screen
       when :error then render_error(snap)
       when :lessons then render_lessons(snap, entering: previous != :lessons)
@@ -160,12 +197,19 @@ module TypingTutor
       keys = Gtk::EventControllerKey.new
       keys.propagation_phase = :capture
       keys.signal_connect('key-pressed') do |_, keyval, keycode, state|
+        zoom = UI::ZoomShortcuts.action(keyval, ctrl: state.control_mask?, alt: state.alt_mask?)
+        if zoom
+          render(@tutor.public_send(zoom))
+          next true
+        end
         next false unless @screen == :drill
 
         render(@tutor.key_down(key_event(keyval, keycode, state)))
         true
       end
       keys.signal_connect('key-released') do |_, keyval, keycode, state|
+        next if UI::ZoomShortcuts.action(keyval, ctrl: state.control_mask?, alt: state.alt_mask?)
+
         snap = @tutor.key_up(key_event(keyval, keycode, state))
         render(snap) if @screen == :drill
       end

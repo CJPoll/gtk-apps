@@ -48,6 +48,31 @@ class TypingTutorTutorTest < Minitest::Test
     def save(hash) = @saves << hash
   end
 
+  class FakeSettings
+    attr_reader :saves
+
+    def initialize(data: nil, corrupt: false, fail_save: false)
+      @data = data
+      @corrupt = corrupt
+      @fail_save = fail_save
+      @saves = []
+    end
+
+    def path = '/state/typing-tutor/settings.json'
+
+    def load
+      raise Corrupt, "#{path}: not valid JSON" if @corrupt
+
+      @data
+    end
+
+    def save(hash)
+      raise Errno::EACCES, path if @fail_save
+
+      @saves << hash
+    end
+  end
+
   class FakeClock
     attr_accessor :now
 
@@ -66,7 +91,8 @@ class TypingTutorTutorTest < Minitest::Test
                 'exercises' => [{ 'kind' => 'word', 'items' => %w[had], 'sample' => 1 }])
   end
 
-  def tutor(lessons: [lesson_one, lesson_two], store: FakeStore.new, input_mode: :physical, files: {})
+  def tutor(lessons: [lesson_one, lesson_two], store: FakeStore.new, settings: FakeSettings.new,
+            input_mode: :physical, files: {})
     @clock = FakeClock.new
     @store = store
     yaml = FakeYaml.new({ "#{APP}/layouts/02-alternation.yaml" => layout_hash,
@@ -74,7 +100,7 @@ class TypingTutorTutorTest < Minitest::Test
     TypingTutor::Managers::Tutor.new(
       layout_id: '02-alternation', keymap_id: 'qwerty-positions', input_mode: input_mode,
       yaml: yaml, lesson_files: FakeLessonFiles.new({ '02-alternation' => lessons }),
-      progress_store: store, clock: @clock, rng: Random.new(1), app_root: APP
+      progress_store: store, settings_store: settings, clock: @clock, rng: Random.new(1), app_root: APP
     )
   end
 
@@ -143,7 +169,7 @@ class TypingTutorTutorTest < Minitest::Test
   def test_a_missing_layout_is_an_error_naming_the_file
     t = TypingTutor::Managers::Tutor.new(
       layout_id: '09-nope', keymap_id: 'qwerty-positions', input_mode: :physical,
-      yaml: FakeYaml.new({}), lesson_files: FakeLessonFiles.new({}), progress_store: FakeStore.new,
+      yaml: FakeYaml.new({}), lesson_files: FakeLessonFiles.new({}), progress_store: FakeStore.new, settings_store: FakeSettings.new,
       clock: FakeClock.new, rng: Random.new(1), app_root: APP
     )
 
@@ -356,5 +382,75 @@ class TypingTutorTutorTest < Minitest::Test
 
     assert snap.result
     assert_includes snap.message, 'could not save progress'
+  end
+
+  # --- text size -----------------------------------------------------------
+
+  def test_the_text_size_starts_at_the_default
+    assert_equal 100, tutor.start.font_scale.percent
+  end
+
+  def test_zoom_in_and_out_step_the_size_and_save_each_change
+    settings = FakeSettings.new
+    t = tutor(settings: settings)
+    t.start
+    assert_equal 110, t.zoom_in.font_scale.percent
+    assert_equal 100, t.zoom_out.font_scale.percent
+    assert_equal [110, 100], settings.saves.map { |h| h['font_percent'] }
+  end
+
+  def test_zoom_reset_returns_to_the_default
+    t = tutor
+    t.start
+    t.zoom_in
+    t.zoom_in
+    assert_equal 100, t.zoom_reset.font_scale.percent
+  end
+
+  def test_zoom_at_the_limit_changes_nothing_and_saves_nothing
+    settings = FakeSettings.new(data: { 'schema_version' => 1, 'font_percent' => TypingTutor::Domain::FontScale::MAX })
+    t = tutor(settings: settings)
+    t.start
+    assert_equal TypingTutor::Domain::FontScale::MAX, t.zoom_in.font_scale.percent
+    assert_empty settings.saves
+  end
+
+  def test_a_saved_size_is_restored_on_start
+    settings = FakeSettings.new(data: { 'schema_version' => 1, 'font_percent' => 130 })
+    assert_equal 130, tutor(settings: settings).start.font_scale.percent
+  end
+
+  def test_a_corrupt_settings_file_gives_the_default_a_banner_and_no_saving
+    settings = FakeSettings.new(corrupt: true)
+    t = tutor(settings: settings)
+    snap = t.start
+    assert_equal 100, snap.font_scale.percent
+    assert_match(/Text size not saved this session.*settings\.json/, snap.message)
+    t.zoom_in
+    assert_empty settings.saves
+  end
+
+  def test_an_invalid_settings_value_gives_the_default_and_a_banner
+    settings = FakeSettings.new(data: { 'schema_version' => 1, 'font_percent' => 'big' })
+    snap = tutor(settings: settings).start
+    assert_equal 100, snap.font_scale.percent
+    assert_match(/Text size not saved/, snap.message)
+  end
+
+  def test_a_failed_save_still_applies_the_size_and_says_so
+    t = tutor(settings: FakeSettings.new(fail_save: true))
+    t.start
+    snap = t.zoom_in
+    assert_equal 110, snap.font_scale.percent
+    assert_match(/text size was not kept/, snap.message)
+  end
+
+  def test_zooming_mid_run_keeps_the_run_and_its_typing
+    t = started
+    before = t.snapshot.stats.typed
+    snap = t.zoom_in
+    assert_equal :drill, snap.screen
+    assert_equal before, snap.stats.typed
+    assert_equal before + 1, tap(t, 's').stats.typed
   end
 end

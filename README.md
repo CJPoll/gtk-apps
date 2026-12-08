@@ -103,7 +103,9 @@ No extra dependency. `bin/typing-tutor [--layout ID] [--keymap ID] [--input phys
 `apps/typing-tutor/lessons/<layout>/`; edit `apps/typing-tutor/data/lesson-plan.yaml`
 or a layout in `apps/typing-tutor/layouts/`, then run `bin/typing-tutor-lessons`
 (`--check` reports stale lessons). Progress is kept in
-`${XDG_STATE_HOME:-~/.local/state}/typing-tutor/progress.json`. Formats:
+`${XDG_STATE_HOME:-~/.local/state}/typing-tutor/progress.json`. Text size:
+Ctrl+= (or Ctrl++, keypad +) larger, Ctrl+- smaller, Ctrl+0 reset, or the A-/A+
+buttons in the title bar (70-180%, kept in `settings.json` beside progress). Formats:
 `ai-artifacts/typing-tutor/lesson-format.md`.
 
 ### Fonts

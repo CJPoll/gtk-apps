@@ -14,6 +14,7 @@ USAGE = <<~TEXT
   A GTK typing tutor for a 3x5 split keyboard layout. Lessons are YAML in
   apps/typing-tutor/lessons/<layout>/ (regenerate with bin/typing-tutor-lessons).
   Progress is saved to ${XDG_STATE_HOME:-~/.local/state}/typing-tutor/progress.json.
+  Text size: Ctrl+= larger, Ctrl+- smaller, Ctrl+0 reset (or the A-/A+ buttons); saved in settings.json there.
 
     --layout ID     layout file apps/typing-tutor/layouts/<ID>.yaml (default: 02-alternation)
     --keymap ID     physical keymap apps/typing-tutor/keymaps/<ID>.yaml (default: qwerty-positions)

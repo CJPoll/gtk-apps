@@ -4,7 +4,7 @@ module TypingTutor
   module Managers
     # The typing tutor's use cases: the lesson list (statuses, unlocks) and a
     # run (keys in, session, scoring, progress saved). Every outer effect is
-    # injected: yaml (reads data files), lesson_files, progress_store, clock
+    # injected: yaml (reads data files), lesson_files, progress_store, settings_store, clock
     # and rng, so a test fakes each one. Every method returns a
     # Domain::Snapshot for the window to render.
     #
@@ -14,13 +14,15 @@ module TypingTutor
     # is never overwritten with empty progress.
     class Tutor
       def initialize(layout_id:, keymap_id:, input_mode:, yaml:, lesson_files:, progress_store:,
-                     clock:, rng:, app_root:)
+                     settings_store:, clock:, rng:, app_root:)
         @layout_id = layout_id
         @keymap_id = keymap_id
         @input_mode = input_mode
         @yaml = yaml
         @lesson_files = lesson_files
         @store = progress_store
+        @settings = settings_store
+        @font_scale = Domain::FontScale.default
         @clock = clock
         @rng = rng
         @app_root = app_root
@@ -33,6 +35,7 @@ module TypingTutor
         @keymap = load_keymap
         @lessons = load_lessons
         @progress = load_progress
+        load_font_scale
         @screen = :lessons
         snapshot
       rescue LoadFailure => e
@@ -81,6 +84,12 @@ module TypingTutor
         snapshot
       end
 
+      # Text size. Each returns a Snapshot carrying the new size; a change is
+      # saved, and a save that fails is said aloud (the size still applies).
+      def zoom_in = change_font_scale(@font_scale.zoom_in)
+      def zoom_out = change_font_scale(@font_scale.zoom_out)
+      def zoom_reset = change_font_scale(@font_scale.reset)
+
       # Back to the list; an unfinished run is discarded, never saved.
       def abort
         to_lessons(nil)
@@ -101,7 +110,7 @@ module TypingTutor
 
       # Running state for the window; live stats read clock.now.
       def snapshot
-        return Domain::Snapshot.new(screen: :error, message: @message) if @screen == :error
+        return Domain::Snapshot.new(screen: :error, message: @message, font_scale: @font_scale) if @screen == :error
 
         Domain::Snapshot.new(
           screen: @screen,
@@ -112,7 +121,8 @@ module TypingTutor
                                                pressed: @keys.pressed_positions),
           stats: @session && Domain::Scoring.live(@session, now: @clock.now),
           result: @result,
-          message: @message || @banner
+          message: @message || @banner,
+          font_scale: @font_scale
         )
       end
 
@@ -137,6 +147,22 @@ module TypingTutor
         @message = message
         @screen = :lessons
         snapshot
+      end
+
+      def change_font_scale(scale)
+        return snapshot if scale == @font_scale
+
+        @font_scale = scale
+        save_font_scale
+        snapshot
+      end
+
+      def save_font_scale
+        return unless @saving_font
+
+        @settings.save(@font_scale.to_h)
+      rescue SystemCallError => e
+        @message = "Your text size was not kept: could not save settings (#{e.message})."
       end
 
       def confirm
@@ -200,6 +226,19 @@ module TypingTutor
         hashes.map { |h| Domain::Lesson.from_h(h) }.sort_by(&:order)
       rescue Adapters::YamlFiles::Error => e
         raise LoadFailure, "Lessons for layout #{@layout_id}: #{e.message}"
+      end
+
+      # A bad settings file never blocks the tutor: default size, a banner,
+      # and no saving, so the file is never overwritten with a default.
+      def load_font_scale
+        @saving_font = true
+        stored = @settings.load
+        @font_scale = stored ? Domain::FontScale.from_h(stored) : Domain::FontScale.default
+      rescue Adapters::ProgressStore::Corrupt, Domain::FontScale::Invalid => e
+        @saving_font = false
+        @font_scale = Domain::FontScale.default
+        @banner = [@banner, "Text size not saved this session: #{e.message}. Fix: move #{@settings.path} aside and restart."]
+                  .compact.join(' ')
       end
 
       def load_progress
