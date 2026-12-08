@@ -1,0 +1,180 @@
+/*
+ * Typing tutor, layered over assets/base.css (cyberpunk neon theme).
+ *
+ * Text-pane colours live in Pango markup (ui/palette.rb); each of them is
+ * also used by a rule below, and test/typing_tutor/ui/palette_test.rb checks
+ * that the two stay in step. (Keep hex values out of this comment, or the
+ * check would pass on the comment alone.)
+ */
+
+window.typing-tutor {
+    background-color: #0a0e27;
+    color: #e0e0ff;
+}
+
+.tt-root {
+    padding: 24px 32px;
+}
+
+.tt-heading {
+    color: #00f3ff;
+    font-size: 24px;
+    font-weight: bold;
+    text-shadow: 0 0 10px rgba(0, 243, 255, 0.5);
+}
+
+.tt-subtle {
+    color: #9b9dc7;
+    font-size: 15px;
+}
+
+.tt-hint {
+    color: #5a5b7d;
+    font-size: 13px;
+}
+
+.tt-message {
+    color: #f1fa8c;
+    font-size: 15px;
+}
+
+.tt-error-text {
+    color: #ff0066;
+    font-size: 16px;
+}
+
+/* ---------- Lesson list ---------- */
+
+list.tt-lessons {
+    background-color: transparent;
+}
+
+list.tt-lessons > row {
+    background-color: rgba(26, 27, 61, 0.6);
+    border: 1px solid #252847;
+    border-radius: 8px;
+    margin: 3px 0;
+    padding: 8px 14px;
+}
+
+list.tt-lessons > row:hover,
+list.tt-lessons > row:selected {
+    background-color: rgba(0, 243, 255, 0.08);
+    border-color: rgba(0, 243, 255, 0.5);
+}
+
+list.tt-lessons > row:disabled {
+    opacity: 0.55;
+}
+
+.tt-lesson-title {
+    color: #e0e0ff;
+    font-size: 16px;
+}
+
+.tt-lesson-state {
+    font-size: 14px;
+}
+
+.tt-lesson-state.passed {
+    color: #00f3ff;
+}
+
+.tt-lesson-state.open {
+    color: #f1fa8c;
+}
+
+.tt-lesson-state.locked {
+    color: #5a5b7d;
+}
+
+/* ---------- Typing pane ---------- */
+
+.tt-text-pane {
+    background-color: #1a1b3d;
+    border: 1px solid #252847;
+    border-radius: 10px;
+    padding: 20px 24px;
+}
+
+.tt-text-pane label {
+    font-size: 28px;
+}
+
+.tt-stats label {
+    color: #9b9dc7;
+    font-size: 16px;
+}
+
+.tt-stats label.tt-stat-value {
+    color: #00f3ff;
+    font-weight: bold;
+}
+
+/* ---------- Keyboard matrix ---------- */
+
+.tt-keycap {
+    min-width: 58px;
+    min-height: 58px;
+    background-color: #1a1b3d;
+    border: 1px solid #252847;
+    border-radius: 8px;
+}
+
+.tt-keycap label {
+    color: #e0e0ff;
+    font-size: 22px;
+    font-weight: bold;
+}
+
+.tt-keycap.spare {
+    background-color: transparent;
+    border: 1px dashed #252847;
+}
+
+.tt-keycap.locked label {
+    color: #5a5b7d;
+}
+
+.tt-keycap.focus {
+    border: 2px solid #599cff;
+    box-shadow: 0 0 8px rgba(89, 156, 255, 0.5);
+}
+
+.tt-keycap.pressed {
+    background-color: #ff00ff;
+    border-color: #ff00ff;
+    box-shadow: 0 0 16px rgba(255, 0, 255, 0.8);
+}
+
+.tt-keycap.pressed label {
+    color: #0a0e27;
+}
+
+/* ---------- Result panel ---------- */
+
+.tt-result {
+    background-color: #1a1b3d;
+    border: 1px solid #252847;
+    border-radius: 10px;
+    padding: 16px 20px;
+}
+
+.tt-result-verdict {
+    font-size: 26px;
+    font-weight: bold;
+}
+
+.tt-result-verdict.passed {
+    color: #00f3ff;
+    text-shadow: 0 0 10px rgba(0, 243, 255, 0.6);
+}
+
+.tt-result-verdict.failed {
+    color: #ff0066;
+    text-shadow: 0 0 10px rgba(255, 0, 102, 0.6);
+}
+
+.tt-result button {
+    padding: 6px 18px;
+}
