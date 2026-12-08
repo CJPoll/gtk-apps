@@ -94,7 +94,8 @@ module Airlock
         # The peek icon is the reveal toggle; the entry is masked until then.
         @password.show_peek_icon = true
         @password.signal_connect('changed') { refresh_sensitivity }
-        @password.signal_connect('activate') { response(Gtk::ResponseType::OK) }
+        # Enter must honour the same completeness rule as the Connect button.
+        @password.signal_connect('activate') { response(Gtk::ResponseType::OK) if complete? }
         @password
       end
 

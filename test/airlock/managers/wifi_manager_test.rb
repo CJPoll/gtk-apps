@@ -215,7 +215,17 @@ class AirlockWifiManagerTest < Minitest::Test
     pump(connected(id: 7))
 
     commands = @control.commands
-    assert_operator commands.rindex(:enable_network), :<, commands.index(:save_config)
+    assert_operator @control.calls.index([:enable_network, 0]), :<, commands.index(:save_config)
+  end
+
+  # A failed ATTACH after the control socket opened must not leak that socket.
+  def test_a_failed_event_attach_closes_the_already_open_control_socket
+    control = FakeWpaControl.new
+    assert_raises(Network::WpaSocket::Error) do
+      Airlock::Managers::WifiManager.new(interface: 'airlock-test-nonexistent0', control: control)
+    end
+
+    assert_predicate control, :closed?
   end
 
   def test_connect_psk_configures_and_enables_a_new_network
