@@ -8,7 +8,9 @@ app from. Data formats are in `lesson-format.md` beside this file.
 A GTK4 + Ruby app at `apps/typing-tutor/`, beside bar, launcher, portland and
 hypr-manager. It teaches one 3x5 split keyboard layout through a series of
 lessons. Each lesson unlocks keys and drills combos and words that use only
-the keys unlocked so far. While you type:
+the keys unlocked so far. Any lesson can be picked at any time; the list
+marks each as passed, attempted or not yet taken. Ctrl+= and Ctrl+- (or the
+A+ and A- buttons) change the text size. While you type:
 
 - the **current item** (word or combo) is neon cyan, the **next two** are
   neon yellow, **errored characters** are neon red, and every other item is
@@ -184,8 +186,9 @@ one constant, so Zeitwerk loads it.
 | `domain/scoring.rb` `Scoring` | WPM, accuracy, most-missed keys | `Scoring.wpm`, `Scoring.accuracy`, `Scoring.result(session, lesson)`, `Scoring.live(session, now:)` |
 | `domain/text_spans.rb` `TextSpans` | What to colour: item roles and errored characters | `TextSpans.window(session, before: 8, after: 40)` returns `Array<WordSpan>` |
 | `domain/keyboard_view.rb` `KeyboardView` | What each key cap shows | `KeyboardView.build(layout:, lesson:, pressed:)` returns rows of `KeyCap` |
-| `domain/progress.rb` `Progress` | Lesson unlocks and best scores | `Progress.empty`, `.from_h`, `#to_h`, `#record(layout_id, lesson_id, result)` returns a new Progress, `#statuses(layout_id, lessons)` |
-| `domain/snapshot.rb` `Snapshot` | Everything the window renders, as one value | `Struct(:screen, :lessons, :lesson, :spans, :keyboard, :stats, :result, :message)` |
+| `domain/progress.rb` `Progress` | Each lesson's status (passed, attempted, untaken) and best scores | `Progress.empty`, `.from_h`, `#to_h`, `#record(layout_id, lesson_id, result)` returns a new Progress, `#statuses(layout_id, lessons)` |
+| `domain/font_scale.rb` `FontScale` | The text size: a percent (default 100, step 10, 70 to 180), immutable | `FontScale.default`, `.from_h`, `#to_h`, `#zoom_in`, `#zoom_out`, `#reset`, `#px(base)`, `#at_max?`, `#at_min?` |
+| `domain/snapshot.rb` `Snapshot` | Everything the window renders, as one value | `Struct(:screen, :lessons, :lesson, :spans, :keyboard, :stats, :result, :message, :font_scale)` |
 
 Already present: `Layout`, `Corpus`, `Lesson`, `Exercise`, `LessonValidator`,
 `LessonGenerator`. Nested structs (`Action`, `WordSpan`, `KeyCap`,
@@ -199,6 +202,7 @@ Already present: `Layout`, `Corpus`, `Lesson`, `Exercise`, `LessonValidator`,
 | `adapters/yaml_files.rb` (present) | `YamlFiles.read(path)`; a missing or invalid file raises `YamlFiles::Error` naming the path |
 | `adapters/lesson_files.rb` (present) | `#read_all(layout_id)` returns hashes in lesson order |
 | `adapters/progress_store.rb` `ProgressStore` | `ProgressStore.new(path)`. `#load` returns a hash, or nil when no file exists; raises `ProgressStore::Corrupt` on unreadable JSON. `#save(hash)` writes atomically (temp file in the same dir, then `File.rename`), mode 0600, dir created on first save. The Window passes the path: `${XDG_STATE_HOME:-~/.local/state}/typing-tutor/progress.json`. |
+| `adapters/settings_store.rb` `SettingsStore` | a `ProgressStore` for `settings.json` (same atomic write, same `Corrupt`): `${XDG_STATE_HOME:-~/.local/state}/typing-tutor/settings.json`, `{"schema_version": 1, "font_percent": 120}` |
 | `adapters/monotonic_clock.rb` `MonotonicClock` | `#now` returns `Process.clock_gettime(Process::CLOCK_MONOTONIC)` in seconds |
 
 ### Managers
@@ -207,13 +211,14 @@ Already present: `Layout`, `Corpus`, `Lesson`, `Exercise`, `LessonValidator`,
 
 ```ruby
 Tutor.new(layout_id:, keymap_id:, input_mode:, yaml:, lesson_files:, progress_store:,
-          clock:, rng:, app_root:)
+          settings_store:, clock:, rng:, app_root:)
 #start            -> Snapshot  # loads layout, keymap, lessons (validated), progress
-#choose(lesson_id) -> Snapshot # new Drill + Session; refuses a locked lesson
+#choose(lesson_id) -> Snapshot # new Drill + Session; any lesson may be chosen, an unknown id is refused
 #key_down(event)  -> Snapshot  # KeyboardState, KeyInput, Session; on finish: score, record, save
 #key_up(event)    -> Snapshot
 #release_all      -> Snapshot  # window lost focus: clear held keys
 #abort            -> Snapshot  # back to the lesson list, run discarded
+#zoom_in / #zoom_out / #zoom_reset -> Snapshot  # text size; saved to settings.json on change
 #retry / #next    -> Snapshot  # from the result screen
 #snapshot         -> Snapshot  # live stats; reads clock.now
 ```
@@ -237,7 +242,9 @@ with empty progress.
 | `UI::KeyboardMatrix` | two `Gtk::Grid`s (3x5) of `UI::KeyCap` | `#render(keyboard_view)` |
 | `UI::KeyCap` | `Gtk::Label` in a `Gtk::Box` | toggles CSS classes `pressed`, `locked`, `focus`, `spare` |
 | `UI::StatsBar` | `Gtk::Box` of labels | `#render(stats)`: WPM, accuracy, errors, progress through the run |
-| `UI::LessonList` | `Gtk::ListBox` | `#render(statuses)`, `on_choose: ->(id) {}`; locked rows insensitive; passed rows show their best WPM and accuracy |
+| `UI::LessonList` | `Gtk::ListBox` | `#render(statuses)`, `#render(statuses, current_id:)`, `on_choose: ->(id) {}`; every row is choosable; each shows a mark, a word and a colour (`✓ passed`, `○ attempted`, `· not yet taken`) plus best WPM and accuracy once it has runs; the lesson just left stays highlighted |
+| `UI::FontCss` | pure CSS builder | `FontCss.build(font_scale)`: every text size and the key-cap size, derived from the stylesheet's base sizes; the Window loads it over the static sheets |
+| `UI::ZoomShortcuts` | pure keysym map | Ctrl+= / Ctrl++ / keypad + zoom in, Ctrl+- / keypad - zoom out, Ctrl+0 reset |
 | `UI::ResultPanel` | `Gtk::Box` | `#render(result)`, `on_retry:`, `on_next:`, `on_lessons:` |
 
 ### Framework
@@ -360,9 +367,7 @@ Algorithm (flowchart; no modules):
 
 ```mermaid
 flowchart TD
-  A[Lesson chosen] --> L{Lesson unlocked?}
-  L -- no --> X[Refuse: stay on the list, message names the lesson to pass first]
-  L -- yes --> B[Build the run: per exercise, sample items, repeat each]
+  A[Lesson chosen: any lesson, any time] --> B[Build the run: per exercise, sample items, repeat each]
   B --> R[State READY: text shown, clock not started]
   R --> K[Key event]
   K --> I{Translate}
@@ -379,16 +384,16 @@ flowchart TD
   F -- no --> K
   F -- yes --> G[State FINISHED: stop the clock; score]
   G --> H{accuracy >= min_accuracy AND wpm >= min_wpm?}
-  H -- yes --> P[Record pass and best scores; next lesson unlocks]
-  H -- no --> N[Record the attempt and best scores]
+  H -- yes --> P[Record pass and best scores: the lesson shows as passed]
+  H -- no --> N[Record the attempt and best scores: the lesson shows as attempted]
   P --> S[Save progress, unless saving is disabled]
   N --> S
   S --> O[Result panel: Retry / Next if passed / Lessons]
 ```
 
-There is no protected operation in this app (see *Access control*). The one
-gate in the algorithm is the lesson unlock, and it is enforced in the
-manager (`Tutor#choose`), not only by the greyed-out list row.
+There is no protected operation in this app (see *Access control*), and no
+gate in the algorithm: any lesson can be chosen at any time. Only an unknown
+lesson id is refused, in the manager (`Tutor#choose`).
 
 **The target** is the run's items joined by single spaces, with no trailing
 space. A position is `[word_index, char_index]`, where `char_index ==
@@ -433,11 +438,15 @@ s.started_at; s.finished_at
   `most_missed` is the top 3 of `missed` by count, ties broken by the
   character. `passed` is `lesson.passed_by?(accuracy:, wpm:)` (present).
 
-## Progress and unlocking
+## Progress, lesson status and text size
 
-- Lesson 1 is always open. Lesson N is open when lesson N-1 has been passed
-  at least once. Passed lessons stay open, and so stay replayable. Locked
-  lessons are visible but cannot be chosen.
+- Every lesson can be chosen at any time, in any order; nothing is locked.
+  The lesson list shows each lesson's status, as a mark and a word as well as
+  a colour: **passed** (a run met the lesson's bar, set once and never
+  unset), **attempted** (runs recorded, none passed) or **untaken** (no
+  runs). The pass bar is the lesson's own `min_accuracy` and `min_wpm`.
+- "Unlock" in the lesson plan and lesson format means *keys* a lesson adds to
+  the keyboard, never a gate on choosing the lesson.
 - Stored per layout, so a new layout starts fresh:
 
 ```json
@@ -452,6 +461,15 @@ s.started_at; s.finished_at
   stable name to keep.
 - `Progress#record` keeps the best WPM and best accuracy separately, counts
   runs, and sets `passed` once (never unsets it).
+- The text size is a separate setting, `FontScale` (a percent from 70 to 180,
+  default 100, step 10), kept in `settings.json` beside `progress.json` and
+  restored on start. Ctrl+= (also Ctrl++ and keypad +) enlarges, Ctrl+- (and
+  keypad -) shrinks, Ctrl+0 resets, and A-, percent and A+ buttons in the
+  title bar do the same. The shortcuts are taken before the lesson sees the
+  key, so they are never typed input. One `UI::FontCss` provider scales the
+  typing text, stats, key caps, lesson list and result panel together. A
+  corrupt settings file gives the default size and a banner, and is never
+  overwritten.
 
 ## What `TextSpans` returns
 
@@ -476,10 +494,9 @@ any role. An errored space is drawn as a red `·`.
 Established as **public: there is no protected operation**. This is a
 single-user desktop app. It runs as the logged-in user, opens no socket,
 and has no other principal. It reads only data in the repo and writes only
-`$XDG_STATE_HOME/typing-tutor/progress.json`, created with mode 0600 in the
+`$XDG_STATE_HOME/typing-tutor/progress.json` and `settings.json`, created with mode 0600 in the
 user's own state directory. No authorization check exists or is needed.
-The lesson unlock is a learning gate, not access control, and it is still
-enforced in `Tutor#choose`, not only in the UI.
+Lessons are not gated: the status labels are feedback, not access control.
 
 ## Testing: what is automated and what is checked by hand
 
@@ -750,9 +767,9 @@ sailor's, written before the code they prove.
 
 | # | Test Case | Inputs | Expected Output | Category |
 |---|---|---|---|---|
-| 1 | fresh progress: only lesson 1 open | 3 lessons | open, locked, locked | Happy Path |
-| 2 | passing unlocks the next | record lesson 1 passed | passed, open, locked | Control Flow Decisioning |
-| 3 | a failed run does not unlock | record lesson 1 failed | open, locked, locked; runs 1 | Control Flow Decisioning |
+| 1 | fresh progress: every lesson untaken | 3 lessons | untaken, untaken, untaken | Happy Path |
+| 2 | passing marks only that lesson | record lesson 3 passed | untaken, untaken, passed | Control Flow Decisioning |
+| 3 | a failed run is attempted | record lesson 1 failed | attempted, untaken, untaken; runs 1 | Control Flow Decisioning |
 | 4 | best scores kept separately | (20 wpm, 0.99), then (25, 0.95) | best_wpm 25, best_accuracy 0.99 | Happy Path |
 | 5 | passed is never unset | pass, then fail | still passed | Control Flow Decisioning |
 | 6 | per-layout records | record on `02-alternation` | `01-balanced` statuses fresh | Control Flow Decisioning |
@@ -777,7 +794,7 @@ sailor's, written before the code they prove.
 
 | # | Test Case | Inputs | Expected Output | Category |
 |---|---|---|---|---|
-| 1 | lists lessons with statuses | fake lessons (2), no progress | `screen: :lessons`; open, locked | Happy Path |
+| 1 | lists lessons with statuses | fake lessons (2), no progress | `screen: :lessons`; untaken, untaken | Happy Path |
 | 2 | missing lesson dir is an error, not an empty list | fake lesson_files returns `[]` | `screen: :error`; message names `bin/typing-tutor-lessons --layout 02-alternation` | Error Handling |
 | 3 | invalid lessons are shown, not loaded | a lesson with a locked-key item | `screen: :error`; message has the validator line | Error Handling |
 | 4 | bad keymap file | fake yaml keymap invalid | `screen: :error` naming the keymap | Error Handling |
@@ -787,8 +804,8 @@ sailor's, written before the code they prove.
 
 | # | Test Case | Inputs | Expected Output | Category |
 |---|---|---|---|---|
-| 1 | open lesson starts a run | lesson 1, Random.new(1) | `screen: :drill`; spans first role current; state ready | Happy Path |
-| 2 | locked lesson refused in the manager | lesson 2 locked | stays `:lessons`; message names lesson 1 | Control Flow Decisioning |
+| 1 | lesson starts a run | lesson 1, Random.new(1) | `screen: :drill`; spans first role current; state ready | Happy Path |
+| 2 | any lesson can be chosen out of order | lesson 2, no progress | `screen: :drill`; lesson 2 | Control Flow Decisioning |
 | 3 | unknown id | `"99-nope"` | `:lessons` with message | Error Handling |
 
 ### Tutor#key_down/1, #key_up/1, #release_all/0, #abort/0
@@ -800,7 +817,7 @@ sailor's, written before the code they prove.
 | 3 | repeat press does not type | key_down twice, no key_up | one keystroke counted | Control Flow Decisioning |
 | 4 | wrong key marks error | wrong keycode | errors 1; spans current errored | Control Flow Decisioning |
 | 5 | finishing scores, records, saves once | type the whole run; FakeClock 0 then 60 | `screen: :drill` with result; store saved once with the run; passed per bar | Happy Path |
-| 6 | failing run saves but does not unlock | many errors | `passed: false`; next still locked | Control Flow Decisioning |
+| 6 | failing run saves and marks the lesson attempted | many errors | `passed: false`; status attempted | Control Flow Decisioning |
 | 7 | escape aborts without saving | :escape mid-run | `:lessons`; no save | Control Flow Decisioning |
 | 8 | release_all clears lit keys | 2 held; release_all | no cap pressed | Happy Path |
 | 9 | keysym mode uses the OS letter | input_mode :keysym, char "t" | types "t" | Control Flow Decisioning |
@@ -911,8 +928,9 @@ across a lesson's new keys: `j` 60/120, `x` 41/120.
    for the right key, and the missed character turns red.* The alternative
    (monkeytype style) advances, shows the wrong letter in red, and allows
    Backspace.
-3. **Pass thresholds and strict unlock order?** *Default: 92-97% accuracy,
-   10 WPM rising to 45, each lesson unlocked by passing the previous one.*
+3. **Pass thresholds?** *Default: 92-97% accuracy, 10 WPM rising to 45.
+   Lessons are not gated: Cody chose free choice, with passed, attempted and
+   untaken shown.*
    All are numbers in `data/lesson-plan.yaml`.
 4. **"Neon teal" = Neon Cyan `#00f3ff`?** The theme has no teal. *Default:
    cyan.*
