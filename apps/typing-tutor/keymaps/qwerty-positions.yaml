@@ -1,0 +1,25 @@
+# Physical keymap: which hardware key sits at each 3x5 grid position.
+# Used by the default input mode (`--input physical`), where the app maps the
+# key's position, not the letter the OS layout produces. So a layout proposal
+# can be practised without flashing firmware or installing an XKB layout.
+#
+# Values are GDK hardware keycodes (Linux evdev code + 8; the same under
+# Wayland and X11, and before any OS layout is applied). These are the
+# QWERTY letter block, which is what a split 3x5 board sends with QWERTY
+# firmware, and what a standard keyboard's alpha block sends:
+#   left  q w e r t / a s d f g / z x c v b
+#   right y u i o p / h j k l ; / n m , . /
+# A different board or firmware gets its own file: keymaps/<id>.yaml,
+# selected with `bin/typing-tutor --keymap <id>`.
+# Format: ai-artifacts/typing-tutor/lesson-format.md -> "Keymap file".
+schema_version: 1
+id: qwerty-positions
+halves:
+  left:
+    top:    [24, 25, 26, 27, 28]
+    home:   [38, 39, 40, 41, 42]
+    bottom: [52, 53, 54, 55, 56]
+  right:
+    top:    [29, 30, 31, 32, 33]
+    home:   [43, 44, 45, 46, 47]
+    bottom: [57, 58, 59, 60, 61]

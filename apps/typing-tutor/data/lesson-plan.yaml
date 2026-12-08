@@ -1,0 +1,197 @@
+# The lesson plan: the recipe bin/typing-tutor-lessons turns into
+# lessons/<layout>/NN-slug.yaml for any layout file.
+#
+# It never names a letter. Lessons unlock keys by position (rows, fingers,
+# halves, stretch columns) and draw items from the corpus by frequency, so a
+# different layout proposal gets its own series from the same plan. Edit this
+# file (and regenerate) to change or extend the lessons.
+#
+# Format: ai-artifacts/typing-tutor/lesson-format.md -> "Lesson plan file".
+# Placeholders in title/goal: %{new_keys} (the letters a lesson unlocks, in
+# layout order) and %{fingers} (the fingers that type them).
+schema_version: 1
+lessons:
+  # --- Home row ------------------------------------------------------------
+  - slug: home-row
+    title: "Home row: combos and words"
+    goal: >-
+      Learn the ten home-row keys (%{new_keys}) through the 3- and 4-letter
+      combinations and the words that use nothing but the home row.
+    unlock: {rows: [home]}
+    pass: {min_accuracy: 0.92, min_wpm: 10}
+    exercises:
+      - {kind: combo, title: "Three-letter combos", source: three, take: 40, sample: 12, repeat: 2}
+      - {kind: combo, title: "Four-letter combos", source: four, take: 40, sample: 10, repeat: 2}
+      - {kind: word, title: "Home-row words", source: words, sample: 20}
+
+  - slug: home-row-rolls
+    title: "Home row: two-key rolls and longer words"
+    goal: >-
+      Make every home-row finger pair automatic with the common two-letter
+      combinations, then carry them into longer home-row words.
+    pass: {min_accuracy: 0.94, min_wpm: 12}
+    exercises:
+      - {kind: combo, title: "Two-letter rolls", source: two, sample: 20, repeat: 3}
+      - {kind: word, title: "Longer home-row words", source: words, filter: {min_length: 5}, take: 80, sample: 14}
+
+  # --- Bottom row, one finger pair at a time --------------------------------
+  - slug: bottom-index
+    title: "Bottom row: index fingers (%{new_keys})"
+    goal: Reach down with the index fingers to %{new_keys} without leaving home.
+    unlock: {rows: [bottom], fingers: [index], stretch: false}
+    pass: {min_accuracy: 0.93, min_wpm: 12}
+    exercises: &new_key_drills
+      - {kind: combo, title: "Three-letter combos", source: three, take: 30, sample: 10, repeat: 2}
+      - {kind: combo, title: "Four-letter combos", source: four, take: 30, sample: 8, repeat: 2}
+      - {kind: word, title: "Words", source: words, take: 60, sample: 16}
+
+  - slug: bottom-middle
+    title: "Bottom row: middle fingers (%{new_keys})"
+    goal: Add %{new_keys} on the bottom row with the middle fingers.
+    unlock: {rows: [bottom], fingers: [middle], stretch: false}
+    pass: {min_accuracy: 0.93, min_wpm: 13}
+    exercises: *new_key_drills
+
+  - slug: bottom-ring
+    title: "Bottom row: ring fingers (%{new_keys})"
+    goal: Add %{new_keys} on the bottom row with the ring fingers.
+    unlock: {rows: [bottom], fingers: [ring], stretch: false}
+    pass: {min_accuracy: 0.93, min_wpm: 13}
+    exercises: *new_key_drills
+
+  - slug: bottom-pinky
+    title: "Bottom row: pinkies (%{new_keys})"
+    goal: Add %{new_keys} on the bottom row with the pinkies.
+    unlock: {rows: [bottom], fingers: [pinky], stretch: false}
+    pass: {min_accuracy: 0.93, min_wpm: 14}
+    exercises: *new_key_drills
+
+  - slug: home-bottom-review
+    title: "Review: home and bottom rows"
+    goal: >-
+      Consolidate everything so far with common words and combos that mix the
+      home and bottom rows.
+    pass: {min_accuracy: 0.94, min_wpm: 16}
+    exercises:
+      - {kind: combo, title: "Four-letter combos", source: four, take: 60, sample: 12, repeat: 2}
+      - {kind: word, title: "Common words", source: words, filter: {rank_to: 1000}, take: 150, sample: 30}
+
+  # --- Top row -------------------------------------------------------------
+  - slug: top-index
+    title: "Top row: index fingers (%{new_keys})"
+    goal: Reach up with the index fingers to %{new_keys}.
+    unlock: {rows: [top], fingers: [index], stretch: false}
+    pass: {min_accuracy: 0.93, min_wpm: 15}
+    exercises: *new_key_drills
+
+  - slug: top-middle
+    title: "Top row: middle fingers (%{new_keys})"
+    goal: Add %{new_keys} on the top row with the middle fingers.
+    unlock: {rows: [top], fingers: [middle], stretch: false}
+    pass: {min_accuracy: 0.93, min_wpm: 15}
+    exercises: *new_key_drills
+
+  - slug: top-ring-pinky
+    title: "Top row: ring fingers and pinkies (%{new_keys})"
+    goal: Add %{new_keys} on the top row with the ring fingers and pinkies.
+    unlock: {rows: [top], fingers: [ring, pinky], stretch: false}
+    pass: {min_accuracy: 0.93, min_wpm: 15}
+    exercises: *new_key_drills
+
+  # --- Stretch columns: the last keys --------------------------------------
+  - slug: stretch-columns
+    title: "Stretch columns and rare letters (%{new_keys})"
+    goal: >-
+      Finish the alphabet with %{new_keys} on the index-finger stretch
+      columns, reached sideways without lifting the hand.
+    unlock: {stretch: true}
+    pass: {min_accuracy: 0.92, min_wpm: 14}
+    exercises: *new_key_drills
+
+  # --- Technique drills on the full layout ---------------------------------
+  - slug: alternation
+    title: "Cross-hand alternation"
+    goal: >-
+      Build rhythm on the strings where every letter switches hands, the
+      layout's fastest motion.
+    pass: {min_accuracy: 0.95, min_wpm: 20}
+    exercises:
+      - {kind: combo, title: "Alternating pairs", source: two, filter: {alternating: true}, take: 40, sample: 16, repeat: 3}
+      - {kind: combo, title: "Alternating triples", source: three, filter: {alternating: true}, take: 40, sample: 14, repeat: 2}
+      - {kind: word, title: "Alternating words", source: words, filter: {alternating: true, min_length: 3}, take: 80, sample: 20}
+
+  - slug: same-hand-rolls
+    title: "Same-hand rolls"
+    goal: >-
+      Smooth out the combinations that stay on one hand, where fingers must
+      roll in order instead of alternating.
+    pass: {min_accuracy: 0.95, min_wpm: 18}
+    exercises:
+      - {kind: combo, title: "One-hand pairs", source: two, filter: {same_hand: true}, take: 40, sample: 16, repeat: 3}
+      - {kind: combo, title: "One-hand triples", source: three, filter: {same_hand: true}, take: 40, sample: 12, repeat: 2}
+      - {kind: combo, title: "One-hand quads", source: four, filter: {same_hand: true}, take: 30, sample: 8, repeat: 2}
+
+  - slug: top-four-letter-combos
+    title: "The 50 most common four-letter combos"
+    goal: Make the 50 most frequent four-letter combinations single motions.
+    pass: {min_accuracy: 0.95, min_wpm: 22}
+    exercises:
+      - {kind: combo, title: "Top 50 four-letter combos", source: four, filter: {rank_to: 50}, sample: 25, repeat: 2}
+
+  - slug: top-three-letter-combos
+    title: "The 100 most common three-letter combos"
+    goal: Make the 100 most frequent three-letter combinations single motions.
+    pass: {min_accuracy: 0.95, min_wpm: 22}
+    exercises:
+      - {kind: combo, title: "Top 100 three-letter combos", source: three, filter: {rank_to: 100}, sample: 30, repeat: 2}
+
+  # --- Words by frequency band ---------------------------------------------
+  - slug: words-top-200
+    title: "Words: the top 200"
+    goal: Type the 200 most common words fluently.
+    pass: {min_accuracy: 0.95, min_wpm: 25}
+    exercises:
+      - {kind: word, title: "Words ranked 1-200", source: words, filter: {rank_to: 200}, sample: 40}
+
+  - slug: words-201-1000
+    title: "Words: ranks 201 to 1000"
+    goal: Extend fluency to the next 800 most common words.
+    pass: {min_accuracy: 0.95, min_wpm: 25}
+    exercises:
+      - {kind: word, title: "Words ranked 201-1000", source: words, filter: {rank_from: 201, rank_to: 1000}, sample: 40}
+
+  - slug: words-1001-2500
+    title: "Words: ranks 1001 to 2500"
+    goal: Handle less common words, with more of the rare letters.
+    pass: {min_accuracy: 0.95, min_wpm: 25}
+    exercises:
+      - {kind: word, title: "Words ranked 1001-2500", source: words, filter: {rank_from: 1001, rank_to: 2500}, sample: 40}
+
+  - slug: words-2501-5000
+    title: "Words: ranks 2501 to 5000"
+    goal: Handle the long tail of the 5000-word list.
+    pass: {min_accuracy: 0.95, min_wpm: 25}
+    exercises:
+      - {kind: word, title: "Words ranked 2501-5000", source: words, filter: {rank_from: 2501}, sample: 40}
+
+  # --- Review and speed -----------------------------------------------------
+  - slug: mixed-review
+    title: "Mixed review"
+    goal: Switch between combos and words without losing accuracy.
+    pass: {min_accuracy: 0.96, min_wpm: 28}
+    exercises:
+      - {kind: mixed, title: "Combos and words", sources: [four, three, words], take: 100, sample: 40}
+
+  - slug: speed-top-100
+    title: "Speed: the top 100 words"
+    goal: Push speed on the words you type most, holding accuracy.
+    pass: {min_accuracy: 0.96, min_wpm: 35}
+    exercises:
+      - {kind: word, title: "Words ranked 1-100", source: words, filter: {rank_to: 100}, sample: 50}
+
+  - slug: speed-top-500
+    title: "Speed: the top 500 words"
+    goal: Sustain speed across a wider vocabulary.
+    pass: {min_accuracy: 0.97, min_wpm: 45}
+    exercises:
+      - {kind: word, title: "Words ranked 1-500", source: words, filter: {rank_to: 500}, sample: 60}

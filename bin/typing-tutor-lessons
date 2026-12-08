@@ -1,0 +1,11 @@
+#! /usr/bin/env bash
+# Regenerates the typing tutor's lesson files from its layout, lesson plan and
+# corpus. --help for usage. No GTK, no display needed.
+
+# Same interpreter hygiene as the app wrappers (see bin/hypr-manager).
+unset RUBYLIB RUBYOPT GEM_HOME GEM_PATH BUNDLE_GEMFILE BUNDLE_BIN_PATH BUNDLER_VERSION
+
+ROOT="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+cd "$ROOT"
+
+exec /usr/bin/ruby -r bundler/setup apps/typing-tutor/tools/generate_lessons.rb "${@}"

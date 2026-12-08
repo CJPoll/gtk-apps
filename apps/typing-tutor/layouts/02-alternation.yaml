@@ -1,0 +1,27 @@
+# Keyboard layout: two 3x5 halves. Swappable: drop another proposal in as
+# layouts/<id>.yaml, then run `bin/typing-tutor-lessons --layout <id>` to
+# generate its lesson series. Format: ai-artifacts/typing-tutor/lesson-format.md
+# -> "Layout file".
+#
+# Geometry is fixed by the keyboard, so it is the same in every layout file:
+# rows are top (row 2), home (row 1), bottom (row 0); columns 0-4 left to
+# right within each half. `~` is a spare (empty) key.
+schema_version: 1
+id: 02-alternation
+name: Alternation first
+source: "~/dev/typing-tutor/ai-artifacts/proposals/02-alternation.md"
+halves:
+  left:
+    fingers: [pinky, ring, middle, index, index]
+    stretch_columns: [4]
+    rows:
+      top:    [x, ~, ~, j, ~]
+      home:   [o, a, e, i, u]
+      bottom: [g, k, y, h, ~]
+  right:
+    fingers: [index, index, middle, ring, pinky]
+    stretch_columns: [0]
+    rows:
+      top:    [z, m, f, b, w]
+      home:   [v, t, s, n, r]
+      bottom: [q, d, c, p, l]

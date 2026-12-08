@@ -8,10 +8,15 @@ require 'zeitwerk'
 module Portland; end
 module HyprManager; end
 module Bar; end
+module TypingTutor; end
 
 loader = Zeitwerk::Loader.new
 loader.inflector.inflect('ui' => 'UI')
 loader.push_dir(File.expand_path('../apps/portland', __dir__), namespace: Portland)
 loader.push_dir(File.expand_path('../apps/hypr-manager', __dir__), namespace: HyprManager)
 loader.push_dir(File.expand_path('../apps/bar', __dir__), namespace: Bar)
+loader.push_dir(File.expand_path('../apps/typing-tutor', __dir__), namespace: TypingTutor)
+# tools/ holds CLI scripts and main.rb boots GTK: neither defines a constant.
+loader.ignore(File.expand_path('../apps/typing-tutor/tools', __dir__),
+              File.expand_path('../apps/typing-tutor/main.rb', __dir__))
 loader.setup
