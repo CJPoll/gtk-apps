@@ -1,0 +1,97 @@
+#! /usr/bin/env bash
+# Install the launcher entries (desktop/*.desktop) so wofi's drun mode lists
+# the apps. Renders @WIDGETS_ROOT@ to this checkout's path and writes the
+# entries to ${XDG_DATA_HOME:-~/.local/share}/applications. Touches only the
+# files named by desktop/*.desktop.
+
+usage() {
+  cat <<'EOF'
+Usage: install-desktop-entries [--dest DIR] [--check | --uninstall] [--help]
+
+Renders desktop/*.desktop, replacing @WIDGETS_ROOT@ with this checkout's path,
+into DIR (default ${XDG_DATA_HOME:-~/.local/share}/applications), then runs
+update-desktop-database on DIR when that tool exists. Idempotent; owns only
+the files named in desktop/.
+
+  --dest DIR    target directory (for tests)
+  --check       list missing or stale entries; exit 1 if any, write nothing
+  --uninstall   remove the entries this script owns
+  --help        this text
+EOF
+}
+
+for arg in "$@"; do
+  case "$arg" in -h|--help) usage; exit 0 ;; esac
+done
+
+ROOT="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+dest="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+mode=install
+
+args=("$@")
+n=0
+while [ $n -lt ${#args[@]} ]; do
+  case "${args[$n]}" in
+    --dest)
+      if [ $((n + 1)) -ge ${#args[@]} ]; then echo "--dest needs a directory. Fix: --dest DIR" >&2; exit 2; fi
+      dest="${args[$((n + 1))]}"; n=$((n + 2)) ;;
+    --check) mode=check; n=$((n + 1)) ;;
+    --uninstall) mode=uninstall; n=$((n + 1)) ;;
+    *) echo "unknown argument: ${args[$n]}. Fix: see --help" >&2; exit 2 ;;
+  esac
+done
+
+case "$ROOT" in
+  *[[:space:]\"\'\\\$\`\;\&\<\>\|\(\)\*\?\#\~=%]*)
+    echo "checkout path has characters a desktop Exec line cannot carry unquoted: $ROOT" >&2
+    echo "Fix: use a checkout path of plain characters." >&2; exit 2 ;;
+esac
+
+shopt -s nullglob
+sources=("$ROOT"/desktop/*.desktop)
+if [ ${#sources[@]} -eq 0 ]; then
+  echo "no entries in $ROOT/desktop. Fix: run from a full checkout." >&2; exit 2
+fi
+
+render() {
+  local text
+  text="$(cat "$1"; printf x)"; text="${text%x}"
+  printf '%s' "${text//@WIDGETS_ROOT@/$ROOT}"
+}
+
+refresh_db() {
+  command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$dest" 2>/dev/null
+  return 0
+}
+
+status=0
+case "$mode" in
+  check)
+    for src in "${sources[@]}"; do
+      name="$(basename "$src")"
+      if [ ! -e "$dest/$name" ]; then echo "missing: $name"; status=1
+      elif [ "$(render "$src")" != "$(cat "$dest/$name")" ]; then echo "stale: $name"; status=1
+      fi
+    done
+    [ $status -eq 0 ] && echo "ok: ${#sources[@]} entries up to date in $dest"
+    exit $status ;;
+  uninstall)
+    for src in "${sources[@]}"; do
+      name="$(basename "$src")"
+      if [ -e "$dest/$name" ]; then rm -f -- "$dest/$name"; echo "removed: $name"; fi
+    done
+    [ -d "$dest" ] && refresh_db
+    exit 0 ;;
+  install)
+    mkdir -p "$dest" || exit 1
+    for src in "${sources[@]}"; do
+      name="$(basename "$src")"
+      if [ -e "$dest/$name" ] && [ "$(render "$src")" = "$(cat "$dest/$name")" ]; then
+        echo "unchanged: $name"
+      else
+        render "$src" > "$dest/$name.tmp.$$" && mv -f -- "$dest/$name.tmp.$$" "$dest/$name" && echo "installed: $name"
+      fi
+    done
+    refresh_db
+    exit 0 ;;
+esac

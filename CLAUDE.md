@@ -55,6 +55,10 @@ pkill -SIGUSR2 -f 'apps/bar/main.rb'       # reload bar CSS
 pkill -SIGUSR1 -f 'apps/launcher/main.rb'  # toggle dock visibility
 ```
 
+Launcher entries for wofi live in `desktop/*.desktop` (`@WIDGETS_ROOT@` placeholder
+in Exec); `bin/install-desktop-entries` renders and installs them (`--check`,
+`--uninstall`, `--dest DIR`). Add an entry there when adding an app.
+
 `bin/*` scripts resolve the repo root from their own location, exec the system
 ruby (`/usr/bin/ruby`, the `eselect`-managed symlink) with `-r bundler/setup`,
 and log to `logs/<app>.log`

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Typing Tutor
+Comment=Typing lessons for a 3x5 split keyboard layout
+Exec=@WIDGETS_ROOT@/bin/typing-tutor
+Icon=input-keyboard
+Terminal=false
+Categories=Education;
+Keywords=typing;keyboard;tutor;lessons;split;
+StartupWMClass=com.example.TypingTutor

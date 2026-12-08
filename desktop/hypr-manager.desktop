@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Hypr Manager
+Comment=Arrange monitors, resolution, rotation and workspace binds for Hyprland
+Exec=@WIDGETS_ROOT@/bin/hypr-manager
+Icon=video-display
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=hyprland;monitors;displays;workspaces;resolution;
+StartupWMClass=com.example.HyprManager

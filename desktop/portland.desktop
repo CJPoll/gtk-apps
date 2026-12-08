@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Portland
+Comment=Portage frontend: package search, install planning and USE flag config
+Exec=@WIDGETS_ROOT@/bin/portland
+Icon=system-software-install
+Terminal=false
+Categories=System;PackageManager;Settings;
+Keywords=portage;emerge;gentoo;packages;use;
+StartupWMClass=com.example.portland

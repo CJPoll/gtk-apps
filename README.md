@@ -145,6 +145,13 @@ Two traps worth knowing:
 `bin/bar` and `bin/launcher` are the Hyprland `exec-once` entry points; they
 log to `logs/<app>.log`, truncated per launch.
 
+### Launcher entries
+
+`bin/install-desktop-entries` installs `desktop/*.desktop` (typing-tutor,
+portland, hypr-manager) into `~/.local/share/applications` so wofi's drun
+lists them, with `@WIDGETS_ROOT@` set to this checkout. `--check` reports
+missing/stale entries, `--uninstall` removes them. Re-run after moving the repo.
+
 ## Tests
 
 ```sh
