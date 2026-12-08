@@ -180,8 +180,9 @@ timing facts make its tests deterministic without sleeps:
   so anything pushed is immediately readable — no wait needed after
   `push_event`.
 - What *is* asynchronous is the server thread recording a received command.
-  Wait for that with `wait_for_command` / `wait_until`, which poll to a
-  deadline and return the moment the condition holds.
+  Wait for that with `wait_for_command`, which blocks on a condition
+  variable the server signals on each received command (up to a deadline), so
+  it returns the moment the command lands; nothing polls or sleeps.
 
 A live smoke test (`wpa_live_smoke_test.rb`) sends one `PING` to the real
 daemon and skips when no writable socket exists.

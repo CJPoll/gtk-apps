@@ -195,7 +195,12 @@ module Airlock
       def connect_known(id)
         guard("connecting to network #{id}") do
           abandon_pending
-          held_off = disabled_ids
+          networks = Network::NetworkList.parse(control.list_networks)
+          # Already the association: wpa_supplicant answers a select of it with
+          # no CONNECTED event, which would leave the attempt open for good.
+          next id if networks.any? { |network| network.id == id && network.current? }
+
+          held_off = networks.select(&:disabled?).map(&:id)
           ok!(control.select_network(id), 'select network')
           @pending = Pending.new(id: id, ssid: nil, kind: :select, held_off: held_off)
           id
@@ -254,6 +259,9 @@ module Airlock
       end
 
       def close
+        # An attempt still in flight would leave the other networks disabled
+        # in the running daemon (and an unsaved entry in it) after we exit.
+        abandon_pending
         stop
         quietly { events.close }
         quietly { control.close }

@@ -90,7 +90,11 @@ module Airlock
         @password.show_peek_icon = true
         @password.signal_connect('changed') { refresh_sensitivity }
         # Enter must honour the same completeness rule as the Connect button.
-        Domain::EnterBinding.bind(@password, typed: method(:typed)) { response(Gtk::ResponseType::OK) }
+        # Enter activates the dialog's default response (Connect). GTK does not
+        # activate a default widget that is insensitive, so Enter obeys the
+        # same completeness rule as the greyed-out button, with no handler of
+        # our own to get that wrong.
+        @password.activates_default = true
         @password
       end
 

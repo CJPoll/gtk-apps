@@ -19,12 +19,12 @@ require 'tmpdir'
 #   ...
 #   fake.stop
 #
-# Assertions about traffic poll with a deadline (`wait_for_command`,
-# `wait_until`); nothing here sleeps for a fixed guess.
+# Assertions about traffic block on the event (`wait_for_command` waits on a
+# condition variable that `record` signals) up to a deadline; nothing here
+# sleeps or polls.
 class FakeWpaSupplicant
   MAX_MESSAGE = 65_536
   UNKNOWN_COMMAND = "UNKNOWN COMMAND\n"
-  POLL_INTERVAL = 0.005
   DEFAULT_TIMEOUT = 2
 
   attr_reader :interface, :socket_dir, :path
@@ -36,6 +36,7 @@ class FakeWpaSupplicant
     @server = Socket.new(Socket::AF_UNIX, Socket::SOCK_DGRAM, 0)
     @server.bind(Socket.pack_sockaddr_un(@path))
     @mutex = Mutex.new
+    @received_changed = ConditionVariable.new
     @replies = { 'PING' => "PONG\n", 'ATTACH' => "OK\n", 'DETACH' => "OK\n" }
     @silenced = []
     @received = []
@@ -98,18 +99,17 @@ class FakeWpaSupplicant
     @mutex.synchronize { @attached.dup }
   end
 
+  # Blocks until the daemon has received `command`, or the deadline passes
+  # (false). `record` signals each arrival, so this returns the moment it lands.
   def wait_for_command(command, timeout: DEFAULT_TIMEOUT)
-    wait_until(timeout: timeout) { commands.include?(command) }
-  end
-
-  # Poll a condition to a deadline. Never a bare sleep: the wait ends as soon
-  # as the condition holds.
-  def wait_until(timeout: DEFAULT_TIMEOUT)
     deadline = now + timeout
-    until yield
-      return false if now >= deadline
+    @mutex.synchronize do
+      until @received.include?(command)
+        remaining = deadline - now
+        return false unless remaining.positive?
 
-      sleep POLL_INTERVAL
+        @received_changed.wait(@mutex, remaining)
+      end
     end
     true
   end
@@ -130,6 +130,7 @@ class FakeWpaSupplicant
       @last_client = client_path
       @attached << client_path if command == 'ATTACH' && !@attached.include?(client_path)
       @attached.delete(client_path) if command == 'DETACH'
+      @received_changed.broadcast
     end
   end
 

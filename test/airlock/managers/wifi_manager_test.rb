@@ -344,6 +344,26 @@ class AirlockWifiManagerTest < Minitest::Test
     assert_nil opened.error
   end
 
+  # Selecting the network already associated yields no CONNECTED event, so
+  # the attempt would stay open and auto-join stay off.
+  def test_selecting_the_current_network_is_a_no_op
+    wifi = manager
+    wifi.connect_known(0)
+
+    refute @control.called?(:select_network, 0)
+  end
+
+  # Quitting mid-attempt must not leave the daemon with other networks
+  # disabled or an unsaved entry in it.
+  def test_close_undoes_an_attempt_in_flight
+    wifi = manager(add_network: "7\n", list_networks: [NETWORKS, AFTER_SELECT])
+    wifi.connect_psk('Cafe Wifi', 'hunter2')
+    wifi.close
+
+    assert @control.called?(:remove_network, 7)
+    assert @control.called?(:enable_network, 0)
+  end
+
   # --- attempts that never resolve -----------------------------------------
 
   # An AP out of range or an EAP rejection sends neither CONNECTED nor a
