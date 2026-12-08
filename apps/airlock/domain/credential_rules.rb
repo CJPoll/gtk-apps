@@ -20,6 +20,13 @@ module Airlock
         true
       end
 
+      # Whether the Enter key in the password entry may submit. It is the
+      # Connect button's rule exactly: Enter must never send input the greyed
+      # button refuses.
+      def enter_submits?(eap:, password:, identity: '')
+        complete?(eap: eap, password: password, identity: identity)
+      end
+
       def minimum_length(eap)
         eap ? 1 : MIN_PASSPHRASE
       end

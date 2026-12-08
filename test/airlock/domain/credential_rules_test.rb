@@ -28,6 +28,18 @@ class CredentialRulesTest < Minitest::Test
     refute complete?(eap: true, password: 'x', identity: '')
   end
 
+  # The defect: Enter used to submit whatever was typed, ignoring the rule the
+  # greyed-out Connect button enforces.
+  def test_enter_does_not_submit_what_the_button_refuses
+    refute Airlock::Domain::CredentialRules.enter_submits?(eap: false, password: '123')
+    refute Airlock::Domain::CredentialRules.enter_submits?(eap: true, password: 'x', identity: '')
+  end
+
+  def test_enter_submits_what_the_button_accepts
+    assert Airlock::Domain::CredentialRules.enter_submits?(eap: false, password: '12345678')
+    assert Airlock::Domain::CredentialRules.enter_submits?(eap: true, password: 'x', identity: 'a')
+  end
+
   def test_an_enterprise_password_has_no_length_floor
     assert complete?(eap: true, password: 'x', identity: 'a')
   end

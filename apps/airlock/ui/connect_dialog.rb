@@ -90,7 +90,7 @@ module Airlock
         @password.show_peek_icon = true
         @password.signal_connect('changed') { refresh_sensitivity }
         # Enter must honour the same completeness rule as the Connect button.
-        @password.signal_connect('activate') { response(Gtk::ResponseType::OK) if complete? }
+        @password.signal_connect('activate') { response(Gtk::ResponseType::OK) if enter_submits? }
         @password
       end
 
@@ -100,8 +100,15 @@ module Airlock
       end
 
       def complete?
-        Domain::CredentialRules.complete?(eap: eap?, password: @password.text,
-                                          identity: @identity&.text.to_s)
+        Domain::CredentialRules.complete?(**typed)
+      end
+
+      def enter_submits?
+        Domain::CredentialRules.enter_submits?(**typed)
+      end
+
+      def typed
+        { eap: eap?, password: @password.text, identity: @identity&.text.to_s }
       end
     end
   end
