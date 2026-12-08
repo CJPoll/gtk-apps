@@ -163,17 +163,25 @@ One integration test (`wifi_manager_event_loop_test.rb`) covers the wiring
 ## A connection in flight is one `Pending` record
 
 Connect commands return immediately; the outcome arrives as a later event, so
-the manager holds `Pending(id:, ssid:, kind:)` and `#claim`s it when a
+the manager holds `Pending(id:, ssid:, kind:, held_off:)` and `#claim`s it when a
 matching `CONNECTED` or `SSID-TEMP-DISABLED` arrives. `kind` drives the whole
 policy:
 
-- `:new` — we built the entry. `SAVE_CONFIG` only after it associates, and
-  `REMOVE_NETWORK` on `reason=WRONG_KEY`, so wpa_supplicant.conf never
-  accumulates credentials that do not work.
+- `:new` — we built the entry, enabled it and `SELECT_NETWORK`ed it (enabling
+  alone would not move an existing association). `SAVE_CONFIG` only after it
+  associates, and `REMOVE_NETWORK` on `reason=WRONG_KEY`, so
+  wpa_supplicant.conf never accumulates credentials that do not work.
 - `:select` — the user's existing entry. Never saved, never removed (a
-  changed password is theirs to fix), but `SELECT_NETWORK` disabled every
-  other network, so all non-`TEMP-DISABLED` ones are re-enabled once the
-  connection completes or auto-join is dead until the next restart.
+  changed password is theirs to fix). Selecting the network that is already
+  current is a no-op (no `CONNECTED` would ever resolve it).
+
+Both kinds ran `SELECT_NETWORK`, which disabled every other network, so on
+completion (before any `SAVE_CONFIG`, which persists enable state) and on a
+wrong key, the other networks are re-enabled — except `TEMP-DISABLED` ones
+and those in `held_off`, the ids the user had disabled before the attempt.
+An attempt that ends with neither event (AP out of range, `CONN_FAILED`, an
+EAP rejection) is undone by `abandon_pending` before the next connect,
+`forget`, `reorder` or `close`.
 
 Events for another network id are not ours: they publish a state change and
 nothing else. An event with no id at all is assumed to be ours, because only

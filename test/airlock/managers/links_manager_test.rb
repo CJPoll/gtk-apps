@@ -4,7 +4,7 @@ require 'test_helper'
 
 # Interface state and the privileged toggle that changes it, against faked
 # adapters. The link_control double answers synchronously; the real one
-# answers from a GLib child watch, which is why the contract is a completion
+# answers from a waiting thread through GLib::Idle, which is why the contract is a completion
 # block rather than a return value.
 class AirlockLinksManagerTest < Minitest::Test
   # A scripted Network::Links: each call to #all takes the next list, and the

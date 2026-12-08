@@ -32,7 +32,7 @@ module Network
       attach
     end
 
-    # The socket itself, for `GLib::IOChannel.unix_new(io.fileno)` — events
+    # The socket itself, for `GLib::IOChannel.new(io.fileno)` — events
     # must arrive on the main thread.
     def io
       @socket.io

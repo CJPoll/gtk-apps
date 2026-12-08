@@ -67,7 +67,7 @@ module Airlock
       end
 
       # Privileged and asynchronous: the adapter prompts through askpass and
-      # answers from a child watch, so the outcome arrives in the block rather
+      # answers from a waiting thread (via GLib::Idle), so the outcome arrives in the block rather
       # than as a return value. dhcpcd reconfigures on its own afterwards —
       # the panel only has to look again.
       def set_link(name, up:)
