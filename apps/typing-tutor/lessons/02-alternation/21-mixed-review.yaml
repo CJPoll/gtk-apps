@@ -3,8 +3,8 @@
 # regenerate. Format: ai-artifacts/typing-tutor/lesson-format.md
 ---
 schema_version: 1
-id: 20-mixed-review
-order: 20
+id: 21-mixed-review
+order: 21
 layout: 02-alternation
 title: Mixed review
 goal: Switch between combos and words without losing accuracy.

@@ -35,6 +35,28 @@ class TypingTutorCommittedLessonsTest < Minitest::Test
     first['exercises'].flat_map { |e| e['items'] }.each { |item| assert_empty item.chars - home, item }
   end
 
+  # Cody: "the top 20 most common words that have a 4-character combination
+  # matching the top 10 most common 4-character combinations".
+  def test_the_top_combo_words_lesson_follows_the_four_letter_combos_lesson
+    ids = @lessons.map { |l| l['id'] }
+    combos_at = ids.index { |id| id.end_with?('-top-four-letter-combos') }
+    lesson = @lessons[combos_at + 1]
+
+    assert_match(/\A\d\d-words-with-top-four-combos\z/, lesson['id'])
+    assert_equal ['word'], lesson['exercises'].map { |e| e['kind'] }
+    assert_equal top_combo_words(combos: 10, words: 20), lesson['exercises'][0]['items']
+  end
+
+  # Recomputed from the corpus files: the 10 four-letter combos with the
+  # highest counts, then the first 20 words (frequency order) holding one.
+  def top_combo_words(combos:, words:)
+    corpus_dir = File.join(APP, 'data', 'corpus')
+    table = File.read(File.join(corpus_dir, 'four-char-combos.md'))
+    top = TypingTutor::Domain::Corpus.parse_table(table).first(combos).map(&:text)
+    list = TypingTutor::Domain::Corpus.parse_words(File.read(File.join(corpus_dir, 'common-words.txt'))).map(&:text)
+    list.select { |w| top.any? { |c| w.include?(c) } }.first(words)
+  end
+
   def test_file_names_match_lesson_ids
     names = Dir.glob(File.join(APP, 'lessons', '02-alternation', '*.yaml')).sort.map { |p| File.basename(p, '.yaml') }
 

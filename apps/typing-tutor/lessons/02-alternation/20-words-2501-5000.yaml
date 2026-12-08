@@ -3,8 +3,8 @@
 # regenerate. Format: ai-artifacts/typing-tutor/lesson-format.md
 ---
 schema_version: 1
-id: 19-words-2501-5000
-order: 19
+id: 20-words-2501-5000
+order: 20
 layout: 02-alternation
 title: 'Words: ranks 2501 to 5000'
 goal: Handle the long tail of the 5000-word list.

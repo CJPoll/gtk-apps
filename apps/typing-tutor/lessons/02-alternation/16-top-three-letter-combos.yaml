@@ -3,8 +3,8 @@
 # regenerate. Format: ai-artifacts/typing-tutor/lesson-format.md
 ---
 schema_version: 1
-id: 15-top-three-letter-combos
-order: 15
+id: 16-top-three-letter-combos
+order: 16
 layout: 02-alternation
 title: The 100 most common three-letter combos
 goal: Make the 100 most frequent three-letter combinations single motions.

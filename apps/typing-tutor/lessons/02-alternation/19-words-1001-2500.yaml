@@ -3,8 +3,8 @@
 # regenerate. Format: ai-artifacts/typing-tutor/lesson-format.md
 ---
 schema_version: 1
-id: 18-words-1001-2500
-order: 18
+id: 19-words-1001-2500
+order: 19
 layout: 02-alternation
 title: 'Words: ranks 1001 to 2500'
 goal: Handle less common words, with more of the rare letters.

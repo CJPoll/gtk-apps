@@ -3,11 +3,11 @@
 # regenerate. Format: ai-artifacts/typing-tutor/lesson-format.md
 ---
 schema_version: 1
-id: 16-words-top-200
-order: 16
+id: 22-speed-top-100
+order: 22
 layout: 02-alternation
-title: 'Words: the top 200'
-goal: Type the 200 most common words fluently.
+title: 'Speed: the top 100 words'
+goal: Push speed on the words you type most, holding accuracy.
 unlocks: []
 available:
 - o
@@ -40,12 +40,12 @@ focus:
   keys: []
   fingers: []
 pass:
-  min_accuracy: 0.95
-  min_wpm: 25
+  min_accuracy: 0.96
+  min_wpm: 35
 exercises:
 - kind: word
-  title: Words ranked 1-200
-  sample: 40
+  title: Words ranked 1-100
+  sample: 50
   repeat: 1
   items:
   - the
@@ -141,97 +141,3 @@ exercises:
   - service
   - than
   - find
-  - price
-  - date
-  - back
-  - top
-  - people
-  - had
-  - list
-  - name
-  - just
-  - over
-  - state
-  - year
-  - day
-  - into
-  - email
-  - two
-  - health
-  - world
-  - re
-  - next
-  - used
-  - go
-  - work
-  - last
-  - most
-  - products
-  - music
-  - buy
-  - data
-  - make
-  - them
-  - should
-  - product
-  - system
-  - post
-  - her
-  - city
-  - add
-  - policy
-  - number
-  - such
-  - please
-  - available
-  - copyright
-  - support
-  - message
-  - after
-  - best
-  - software
-  - then
-  - jan
-  - good
-  - video
-  - well
-  - where
-  - info
-  - rights
-  - public
-  - books
-  - high
-  - school
-  - through
-  - each
-  - links
-  - she
-  - review
-  - years
-  - order
-  - very
-  - privacy
-  - book
-  - items
-  - company
-  - read
-  - group
-  - need
-  - many
-  - user
-  - said
-  - de
-  - does
-  - set
-  - under
-  - general
-  - research
-  - university
-  - january
-  - mail
-  - full
-  - map
-  - reviews
-  - program
-  - life
-  - know

@@ -138,6 +138,24 @@ lessons:
     exercises:
       - {kind: combo, title: "Top 50 four-letter combos", source: four, filter: {rank_to: 50}, sample: 25, repeat: 2}
 
+  # Cody: the top 20 words that hold one of the 10 most common four-letter
+  # combos. min_items = take, so a thin pool is an error, never a short lesson.
+  - slug: words-with-top-four-combos
+    title: "Words built on the top 10 four-letter combos"
+    goal: >-
+      Type the 20 most common words that contain one of the ten most frequent
+      four-letter combinations, so those combos come up inside real words.
+    pass: {min_accuracy: 0.95, min_wpm: 22}
+    exercises:
+      - kind: word
+        title: "Top 20 words with a top-10 four-letter combo"
+        source: words
+        filter: {contains_top: {source: four, top: 10}}
+        take: 20
+        min_items: 20
+        sample: 20
+        repeat: 2
+
   - slug: top-three-letter-combos
     title: "The 100 most common three-letter combos"
     goal: Make the 100 most frequent three-letter combinations single motions.

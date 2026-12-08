@@ -41,7 +41,7 @@ The data path, so the lesson series could be generated and committed:
 | `apps/typing-tutor/keymaps/qwerty-positions.yaml` | data | default physical keymap |
 | `apps/typing-tutor/data/lesson-plan.yaml` | data | the series recipe |
 | `apps/typing-tutor/data/corpus/*` | data | copied corpus, with `SOURCE.md` |
-| `apps/typing-tutor/lessons/02-alternation/*.yaml` | data | 22 generated lessons |
+| `apps/typing-tutor/lessons/02-alternation/*.yaml` | data | 23 generated lessons (lesson 15 added 2026-12-07) |
 | `test/typing_tutor/**` | tests | 54 tests for all of the above |
 
 The sailor builds everything else in this document: the session, scoring,
@@ -850,14 +850,15 @@ times.
 | 12 | 12-alternation | | every letter switches hands | 40 + 40 + 80 | 0.95 / 20 |
 | 13 | 13-same-hand-rolls | | one-hand rolls | 40 + 40 + 30 | 0.95 / 18 |
 | 14 | 14-top-four-letter-combos | | the 50 most common 4-letter combos | 50 | 0.95 / 22 |
-| 15 | 15-top-three-letter-combos | | the 100 most common 3-letter combos | 100 | 0.95 / 22 |
-| 16 | 16-words-top-200 | | words ranked 1-200 | 187 | 0.95 / 25 |
-| 17 | 17-words-201-1000 | | words 201-1000 | 779 | 0.95 / 25 |
-| 18 | 18-words-1001-2500 | | words 1001-2500 | 1459 | 0.95 / 25 |
-| 19 | 19-words-2501-5000 | | words 2501-5000 | 2414 | 0.95 / 25 |
-| 20 | 20-mixed-review | | combos and words interleaved | 294 | 0.96 / 28 |
-| 21 | 21-speed-top-100 | | speed on the top 100 words | 93 | 0.96 / 35 |
-| 22 | 22-speed-top-500 | | speed on the top 500 words | 472 | 0.97 / 45 |
+| 15 | 15-words-with-top-four-combos | | the 20 most common words holding one of the 10 most common 4-letter combos | 20 | 0.95 / 22 |
+| 16 | 16-top-three-letter-combos | | the 100 most common 3-letter combos | 100 | 0.95 / 22 |
+| 17 | 17-words-top-200 | | words ranked 1-200 | 187 | 0.95 / 25 |
+| 18 | 18-words-201-1000 | | words 201-1000 | 779 | 0.95 / 25 |
+| 19 | 19-words-1001-2500 | | words 1001-2500 | 1459 | 0.95 / 25 |
+| 20 | 20-words-2501-5000 | | words 2501-5000 | 2414 | 0.95 / 25 |
+| 21 | 21-mixed-review | | combos and words interleaved | 294 | 0.96 / 28 |
+| 22 | 22-speed-top-100 | | speed on the top 100 words | 93 | 0.96 / 35 |
+| 23 | 23-speed-top-500 | | speed on the top 500 words | 472 | 0.97 / 45 |
 
 Word counts in a band are below the band's width because words of one
 letter and words with no vowel (abbreviations such as `rss`, `tv`) are
