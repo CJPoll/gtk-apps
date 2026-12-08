@@ -10,11 +10,6 @@ module Airlock
     # destroyed. What the user typed exists only for as long as the manager
     # needs to hand it to wpa_supplicant.
     class ConnectDialog < Gtk::Dialog
-      # WPA-PSK passphrases are 8–63 characters. Refusing a shorter one here
-      # turns a confusing "wpa_supplicant rejected set psk" into a button that
-      # is simply not clickable yet.
-      MIN_PASSPHRASE = 8
-
       def initialize(parent:, ssid:, security:, error: nil)
         super(title: "Connect to #{ssid}", parent: parent, flags: :modal,
               buttons: [['Cancel', :cancel], ['Connect', :ok]])
@@ -105,15 +100,8 @@ module Airlock
       end
 
       def complete?
-        return false if @password.text.length < minimum_length
-        return false if eap? && @identity.text.empty?
-
-        true
-      end
-
-      # An enterprise password has no length rule we can rely on; a PSK does.
-      def minimum_length
-        eap? ? 1 : MIN_PASSPHRASE
+        Domain::CredentialRules.complete?(eap: eap?, password: @password.text,
+                                          identity: @identity&.text.to_s)
       end
     end
   end
