@@ -32,6 +32,14 @@ puts it in wofi's drun list via `bin/install-desktop-entries`; its
 prerequisites (wpa_supplicant `ctrl_interface=... GROUP=wheel`, your user in
 `wheel`) are in the repo README, `### airlock`.
 
+## The connect dialog has no Enter-to-submit
+
+The user clicks Connect; Enter in the password field does nothing. Connect is
+sensitive only while `Domain::CredentialRules.complete?` holds (PSK of at least
+8 characters; an EAP login also needs an identity). An Enter path was removed
+because the earlier one bypassed that rule and GTK cannot be loaded without a
+display to test one here; restoring it needs a run on a display.
+
 ## Smoke-testing the running app
 
 The acceptance path for the UI tasks is the live system, not a test file:

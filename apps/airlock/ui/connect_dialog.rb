@@ -14,7 +14,6 @@ module Airlock
         super(title: "Connect to #{ssid}", parent: parent, flags: :modal,
               buttons: [['Cancel', :cancel], ['Connect', :ok]])
         set_default_size(420, -1)
-        set_default_response(Gtk::ResponseType::OK)
 
         @security = security
         build(ssid, error)
@@ -78,7 +77,6 @@ module Airlock
       def identity_field
         @identity = Gtk::Entry.new
         @identity.placeholder_text = 'Username'
-        @identity.activates_default = true
         @identity.signal_connect('changed') { refresh_sensitivity }
         @identity
       end
@@ -89,12 +87,8 @@ module Airlock
         # The peek icon is the reveal toggle; the entry is masked until then.
         @password.show_peek_icon = true
         @password.signal_connect('changed') { refresh_sensitivity }
-        # Enter must honour the same completeness rule as the Connect button.
-        # Enter activates the dialog's default response (Connect). GTK does not
-        # activate a default widget that is insensitive, so Enter obeys the
-        # same completeness rule as the greyed-out button, with no handler of
-        # our own to get that wrong.
-        @password.activates_default = true
+        # Enter-to-submit is intentionally not supported: the user clicks
+        # Connect, whose sensitivity is Domain::CredentialRules.complete?.
         @password
       end
 
