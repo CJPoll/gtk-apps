@@ -146,6 +146,59 @@ class TypingTutorLessonGeneratorTest < Minitest::Test
     assert_match(/literal items use keys not yet unlocked: zap/, error.message)
   end
 
+  # --- contains_top: words built on the most common combos -----------------
+
+  ALL_ROWS = { 'rows' => %w[home bottom top] }.freeze
+
+  def combo_words_corpus
+    corpus(words: %w[the nation ions into station mention ration enter atom intent events],
+           tables: { 'two' => [%w[in 9]], 'three' => [%w[ion 9]],
+                     'four' => [%w[ions 5], %w[tion 9], %w[atio 8], %w[ents 6]] })
+  end
+
+  def contains_top_lesson(top:, take:)
+    everything = spec('slug' => 'all-keys', 'unlock' => ALL_ROWS)
+    words = spec('slug' => 'combo-words', 'exercises' => [
+                   { 'kind' => 'word', 'source' => 'words', 'take' => take, 'min_items' => take,
+                     'filter' => { 'contains_top' => { 'source' => 'four', 'top' => top } } }
+                 ])
+    words.delete('unlock')
+    generate(everything, words, corpus: combo_words_corpus).lessons.last
+  end
+
+  def test_contains_top_takes_the_first_words_holding_a_top_combo_in_frequency_order
+    lesson = contains_top_lesson(top: 2, take: 3)
+
+    # Top 2 four-letter combos by count: tion (9), atio (8). "ions" (5) and
+    # "ents" (6) are not in the top 2, so the word "ions" is out.
+    assert_equal %w[nation station mention], lesson['exercises'][0]['items']
+  end
+
+  def test_contains_top_matches_a_combo_at_any_position_and_gives_exactly_take_items
+    lesson = contains_top_lesson(top: 3, take: 5)
+
+    # Top 3: tion, atio, ents. "events" ends in ents; "intent" holds none
+    # ("tent" is not "ents"); "ions" is rank 4, so it is out.
+    assert_equal %w[nation station mention ration events], lesson['exercises'][0]['items']
+  end
+
+  def test_contains_top_with_too_few_matching_words_is_an_error_not_a_short_lesson
+    error = assert_raises(G::Error) { contains_top_lesson(top: 2, take: 6) }
+
+    assert_match(/only 4 items/, error.message)
+  end
+
+  def test_contains_top_shape_errors
+    bad = spec('exercises' => [{ 'kind' => 'word', 'source' => 'words',
+                                 'filter' => { 'contains_top' => { 'source' => 'words', 'top' => 0, 'tops' => 1 } } }])
+
+    error = assert_raises(G::Error) { generate(bad) }
+
+    assert_match(/contains_top: unknown key "tops"/, error.message)
+    assert_match(/contains_top.source must be one of two\|three\|four/, error.message)
+    assert_match(/contains_top.top must be a positive integer/, error.message)
+  end
+
   def test_plan_typos_are_errors_not_silently_ignored
     typo = spec('exercises' => [{ 'kind' => 'word', 'source' => 'words', 'filter' => { 'rank_too' => 5 } }])
 

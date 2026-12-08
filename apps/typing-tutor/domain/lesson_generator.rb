@@ -19,7 +19,9 @@ module TypingTutor
       LESSON_KEYS = %w[slug title goal unlock pass exercises].freeze
       UNLOCK_KEYS = %w[rows fingers halves stretch].freeze
       EXERCISE_KEYS = %w[kind title source sources items filter take sample repeat min_items].freeze
-      FILTER_KEYS = %w[min_length max_length rank_from rank_to alternating same_hand require_new].freeze
+      FILTER_KEYS = %w[min_length max_length rank_from rank_to alternating same_hand require_new contains_top].freeze
+      CONTAINS_TOP_KEYS = %w[source top].freeze
+      COMBO_SOURCES = (Corpus::SOURCES - ['words']).freeze
       SLUG = /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/
       DEFAULT_MIN_ITEMS = 5
 
@@ -104,9 +106,21 @@ module TypingTutor
         if filter.is_a?(Hash)
           errors.concat(unknown_keys(filter, FILTER_KEYS, "#{at}.filter"))
           errors << "#{at}.filter: alternating and same_hand exclude each other" if filter['alternating'] && filter['same_hand']
+          errors.concat(contains_top_errors(filter['contains_top'], "#{at}.filter.contains_top")) if filter.key?('contains_top')
         else
           errors << "#{at}.filter must be a mapping"
         end
+        errors
+      end
+
+      # contains_top: {source: four, top: 10} keeps only items holding one of
+      # the `top` most frequent combos of `source` (by the table's counts).
+      def contains_top_errors(spec, at)
+        return ["#{at} must be a mapping with source and top"] unless spec.is_a?(Hash)
+
+        errors = unknown_keys(spec, CONTAINS_TOP_KEYS, at)
+        errors << "#{at}.source must be one of #{COMBO_SOURCES.join('|')}" unless COMBO_SOURCES.include?(spec['source'])
+        errors << "#{at}.top must be a positive integer" unless spec['top'].is_a?(Integer) && spec['top'].positive?
         errors
       end
 
@@ -161,7 +175,7 @@ module TypingTutor
             literal_items(ex['items'], lesson_id, index, available)
           else
             pools = Array(ex['source'] || ex['sources']).map do |src|
-              pick(corpus.entries(src), filter: filter, layout: layout, available: available,
+              pick(corpus.entries(src), filter: filter, layout: layout, available: available, corpus: corpus,
                                         new_keys: require_new ? new_keys : [], take: ex['take'])
             end
             interleave(pools).uniq
@@ -186,14 +200,16 @@ module TypingTutor
       end
 
       # Most frequent first. Filters apply in a fixed order, then `take`.
-      def pick(entries, filter:, layout:, available:, new_keys:, take:)
+      def pick(entries, filter:, layout:, available:, new_keys:, take:, corpus:)
         set = available.to_h { |l| [l, true] }
+        combos = top_combos(corpus, filter['contains_top'])
         chosen = entries.select do |e|
           text = e.text
           rank_ok?(e, filter) && length_ok?(text, filter) &&
             text.each_char.all? { |c| set[c] } &&
             (new_keys.empty? || new_keys.any? { |k| text.include?(k) }) &&
-            hand_ok?(text, filter, layout)
+            hand_ok?(text, filter, layout) &&
+            (combos.nil? || combos.any? { |c| text.include?(c) })
         end
         texts = balance(chosen.map(&:text), new_keys)
         take ? texts.first(take) : texts
@@ -205,6 +221,12 @@ module TypingTutor
         return texts if new_keys.size < 2
 
         interleave(new_keys.map { |k| texts.select { |t| t.include?(k) } }).uniq
+      end
+
+      # The `top` most frequent combos of a table (ranked by count, table
+      # order breaking ties, as Corpus.parse_table ranks them); nil = no filter.
+      def top_combos(corpus, spec)
+        spec && corpus.entries(spec['source']).first(spec['top']).map(&:text)
       end
 
       def rank_ok?(entry, filter)
@@ -239,9 +261,9 @@ module TypingTutor
         "#{lesson['id']}: unlocks [#{lesson['unlocks'].join(' ')}]; #{counts}"
       end
 
-      private_class_method :plan_errors, :lesson_spec_errors, :exercise_spec_errors, :unknown_keys,
+      private_class_method :plan_errors, :lesson_spec_errors, :exercise_spec_errors, :contains_top_errors, :unknown_keys,
                            :unlock_letters, :build_lesson, :finger_names, :build_exercise, :literal_items,
-                           :pick, :balance, :rank_ok?, :length_ok?, :hand_ok?, :interleave, :summary_line
+                           :pick, :balance, :top_combos, :rank_ok?, :length_ok?, :hand_ok?, :interleave, :summary_line
     end
   end
 end

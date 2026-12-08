@@ -97,6 +97,10 @@ lessons:                       # in order; becomes lesson 01, 02, ...
           alternating: true    #   every adjacent pair switches hands
           same_hand: true      #   every letter on one hand (not with alternating)
           require_new: true    #   default: true if the lesson unlocks keys
+          contains_top:        #   keep items holding one of the `top` most frequent
+            source: four       #   combos of `source` (two|three|four), ranked by the
+            top: 10            #   table's counts; any position (e.g. the top 20
+                               #   words with a top-10 four-letter combo: lesson 15)
         take: 30               # optional; keep the N most frequent after filtering
         sample: 10             # optional; items per run (capped at the item count)
         repeat: 2              # optional, default 1; times each item is typed in a row
